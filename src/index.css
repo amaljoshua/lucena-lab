@@ -35,11 +35,10 @@
   textarea:focus-visible,
   select:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid var(--text-primary);
+    outline: 2px solid var(--accent-brass);
     outline-offset: 2px;
   }
 
-  /* Custom restrained scrollbars */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -50,12 +49,12 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: var(--border-strong);
+    background: rgba(255, 255, 255, 0.14);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--text-muted);
+    background: rgba(255, 255, 255, 0.24);
   }
 }
 
@@ -68,28 +67,89 @@
   font-variant-numeric: tabular-nums slashed-zero;
 }
 
-.shadow-card {
+/* Sculpted Elevated Card Surface */
+.card-sculpted {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-top-color: var(--border-specular);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.04) inset,
-    0 10px 30px -12px rgba(var(--shadow-tint), 0.72),
-    0 2px 8px -2px rgba(var(--shadow-tint), 0.55);
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 16px 36px -18px rgba(var(--shadow-tint), 0.78),
+    0 4px 12px -4px rgba(var(--shadow-tint), 0.52);
+}
+
+.shadow-card {
+  border-top-color: var(--border-specular);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 14px 32px -16px rgba(var(--shadow-tint), 0.74),
+    0 3px 10px -3px rgba(var(--shadow-tint), 0.48);
+}
+
+/* Tactile Pressable Primary Brass Button */
+.btn-brass {
+  background-color: var(--accent-brass);
+  color: var(--accent-brass-ink);
+  border-bottom: 3px solid var(--accent-brass-lip);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 20px -10px rgba(229, 181, 77, 0.48);
+  transition: background-color 140ms ease, transform 90ms ease, border-bottom-width 90ms ease, box-shadow 140ms ease;
+}
+
+.btn-brass:hover:not(:disabled) {
+  background-color: var(--accent-brass-hover);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 10px 26px -10px rgba(229, 181, 77, 0.58);
+}
+
+.btn-brass:active:not(:disabled) {
+  background-color: var(--accent-brass-pressed);
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+
+/* Tactile Elevated Secondary Button / Toggle */
+.btn-tactile {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hairline);
+  border-bottom: 2px solid rgba(0, 0, 0, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: background-color 140ms ease, transform 90ms ease, border-color 140ms ease;
+}
+
+.btn-tactile:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.btn-tactile:active:not(:disabled) {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+}
+
+/* Active Brass-Tinted Platform Tile */
+.tile-active-brass {
+  background-color: var(--accent-brass-soft);
+  border-color: var(--accent-brass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(229, 181, 77, 0.22),
+    0 8px 24px -12px rgba(229, 181, 77, 0.35);
 }
 
 .shadow-piece-lifted {
-  filter: drop-shadow(0 12px 18px rgba(var(--shadow-tint), 0.85))
-    drop-shadow(0 2px 4px rgba(var(--shadow-tint), 0.65));
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.72))
+    drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
 }
 
 .shadow-emerald {
-  box-shadow: 0 8px 24px -10px rgba(var(--glow-accent), 0.45);
+  box-shadow: 0 8px 24px -10px rgba(34, 197, 94, 0.48);
 }
 
-.shadow-crimson {
-  box-shadow: 0 8px 24px -10px rgba(244, 63, 94, 0.45);
-}
-
-.shadow-amber {
-  box-shadow: 0 8px 24px -10px rgba(245, 158, 11, 0.45);
+.shadow-brass {
+  box-shadow: 0 8px 24px -10px rgba(229, 181, 77, 0.48);
 }
 
 /* Eased multi-stop fade at bottom of scrollable lists */
@@ -123,7 +183,6 @@
   letter-spacing: 0.02em;
 }
 
-/* Smooth GPU-composited skeleton shimmer */
 @keyframes shimmerSlide {
   0% {
     transform: translateX(-100%);

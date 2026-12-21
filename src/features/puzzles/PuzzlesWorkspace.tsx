@@ -540,7 +540,7 @@ export const PuzzlesWorkspace: React.FC<PuzzlesWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={startContinuationDrill}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] px-3 py-1.5 text-xs font-medium text-[var(--accent-emerald)] hover:opacity-90 whitespace-nowrap shrink-0"
+                            className="btn-brass inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0"
                           >
                             <Swords className="h-3.5 w-3.5" />
                             Beat the Engine

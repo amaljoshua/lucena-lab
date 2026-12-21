@@ -236,7 +236,7 @@ export const EndgamesWorkspace: React.FC<EndgamesWorkspaceProps> = ({
           <button
             type="button"
             onClick={pullUserEndgame}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-emerald)] hover:opacity-90 whitespace-nowrap shrink-0"
+            className="btn-brass inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Drill Endgame Leak From Archive
@@ -368,7 +368,7 @@ export const EndgamesWorkspace: React.FC<EndgamesWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => startDrill(drillMode)}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--text-primary)] px-4 py-2 text-xs font-semibold text-[var(--bg-canvas)] hover:opacity-90 whitespace-nowrap shrink-0"
+                  className="btn-brass mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap shrink-0"
                 >
                   <Grid className="h-3.5 w-3.5" />
                   Start 30s Sprint

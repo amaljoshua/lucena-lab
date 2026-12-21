@@ -5,6 +5,7 @@ import {
   Cloud,
   Compass,
   GitBranch,
+  Grid,
   Home,
   Keyboard,
   Layers,
@@ -12,7 +13,6 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  ShieldCheck,
   Sparkles,
   Sun,
   Swords,
@@ -65,7 +65,7 @@ import { ToolsWorkspace } from './features/tools/ToolsWorkspace';
 const NAV_ITEMS: Array<{
   id: WorkspaceMode;
   label: string;
-  icon: React.FC<{ className?: string }>;
+  icon: React.FC<{ className?: string; strokeWidth?: number }>;
 }> = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'debrief', label: 'Debrief', icon: Layers },
@@ -120,7 +120,6 @@ export function App() {
     []
   );
 
-  // Hydrate IndexedDB + migrate historic master games + check compressed URL hashes
   useEffect(() => {
     (async () => {
       try {
@@ -128,9 +127,15 @@ export function App() {
           loadPreferences(),
           loadWoodpeckerState(),
         ]);
-        setPrefs(storedPrefs);
+        const normalizedPrefs: AppPreferences = {
+          ...DEFAULT_PREFERENCES,
+          ...storedPrefs,
+          boardStyle: storedPrefs.boardStyle ?? 'slate',
+        };
+        setPrefs(normalizedPrefs);
         setWoodpecker(storedWp);
-        document.documentElement.setAttribute('data-theme', storedPrefs.theme);
+        document.documentElement.setAttribute('data-theme', normalizedPrefs.theme);
+        document.documentElement.setAttribute('data-board', normalizedPrefs.boardStyle);
 
         const freshGames = buildSampleGames();
         const freshPuzzles = buildStarterPuzzles();
@@ -182,6 +187,9 @@ export function App() {
   const updatePrefs = useCallback((patch: Partial<AppPreferences>) => {
     setPrefs((prev) => {
       const next = { ...prev, ...patch };
+      if (patch.boardStyle) {
+        document.documentElement.setAttribute('data-board', patch.boardStyle);
+      }
       savePreferences(next).catch(() => undefined);
       return next;
     });
@@ -190,6 +198,16 @@ export function App() {
   const handleToggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
     const nextTheme = prefs.theme === 'obsidian' ? 'graphite' : 'obsidian';
     triggerThemeWipe(e, nextTheme, (theme) => updatePrefs({ theme }));
+  };
+
+  const handleToggleBoardStyle = () => {
+    const nextStyle = prefs.boardStyle === 'slate' ? 'walnut' : 'slate';
+    updatePrefs({ boardStyle: nextStyle });
+    notify(
+      nextStyle === 'slate' ? 'Board: Classic Slate' : 'Board: Warm Walnut',
+      'Applied across every workspace.',
+      'neutral'
+    );
   };
 
   const handleDriveSync = async () => {
@@ -278,7 +296,6 @@ export function App() {
     [analyzing, prefs.analysisDepth, notify]
   );
 
-  // Smoothly auto-populate Stockfish eval curve on first view of an unanalyzed historic game in Debrief
   useEffect(() => {
     if (loading || mode !== 'debrief' || analyzing || !activeGame) return;
     if (activeGame.analyzed || activeGame.moves.length === 0) return;
@@ -308,6 +325,14 @@ export function App() {
     notify('Sent to Debrief', 'Ready for full accuracy evaluation.', 'emerald');
   };
 
+  const handleOpenFeaturedGame = () => {
+    const opera = games.find((g) => g.id === 'master-opera-1858') ?? games[0];
+    if (opera) {
+      setActiveGameId(opera.id);
+      setMode('debrief');
+    }
+  };
+
   const handleDeleteGame = async (id: string) => {
     await deleteGame(id);
     setGames((prev) => prev.filter((g) => g.id !== id));
@@ -319,7 +344,7 @@ export function App() {
     await clearAllGames();
     setGames([]);
     setActiveGameId(null);
-    notify('Archive cleared', 'All local games deleted from IndexedDB.', 'amber');
+    notify('Archive cleared', 'All local games deleted.', 'amber');
   };
 
   const handleToggleBookmark = async (id: string) => {
@@ -328,7 +353,7 @@ export function App() {
     const updated = { ...target, bookmarked: !target.bookmarked };
     await saveGame(updated);
     setGames((prev) => prev.map((g) => (g.id === id ? updated : g)));
-    notify(updated.bookmarked ? 'Game bookmarked' : 'Bookmark removed', undefined, 'emerald');
+    notify(updated.bookmarked ? 'Game bookmarked' : 'Bookmark removed', undefined, 'neutral');
   };
 
   const handleRatePuzzle = async (puzzle: BlunderPuzzle, quality: 1 | 3 | 4 | 5) => {
@@ -373,26 +398,26 @@ export function App() {
     <div className="flex min-h-[100svh] w-full overflow-x-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Desktop Collapsible Left Sidebar Rail */}
       <motion.aside
-        animate={{ width: sidebarCollapsed ? 68 : 228 }}
+        animate={{ width: sidebarCollapsed ? 72 : 236 }}
         transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-        className="sticky top-0 hidden h-[100svh] shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] lg:flex"
+        className="sticky top-0 hidden h-[100svh] shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-sidebar)] lg:flex"
       >
         {/* Wordmark + Collapse toggle */}
-        <div className="flex h-14 items-center justify-between border-b border-[var(--border-hairline)] px-3">
+        <div className="flex h-16 items-center justify-between border-b border-[var(--border-hairline)] px-3.5">
           <button
             type="button"
             onClick={() => navigateTo('home')}
             className="flex min-w-0 items-center gap-2.5 text-left whitespace-nowrap shrink-0"
           >
-            <img
-              src="/favicon.svg"
-              alt="Lucena Lab"
-              className="h-7 w-7 shrink-0 rounded-lg border border-[var(--border-hairline)]"
-            />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-brass-border)] bg-[var(--accent-brass-soft)] shadow-inner">
+              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 text-[var(--accent-brass)]" fill="currentColor">
+                <path d="M5 19h14v2H5v-2zm1.5-2.5L7.6 10h8.8l1.1 6.5h-11zM5 8V4h3v2h2.5V4h3v2H16V4h3v4H5z" />
+              </svg>
+            </div>
             {!sidebarCollapsed && (
-              <span className="text-sm font-semibold tracking-wider">
+              <span className="text-[15px] font-bold tracking-[0.06em]">
                 <span className="text-[var(--text-primary)]">LUCENA</span>{' '}
-                <span className="font-normal text-[var(--text-muted)]">LAB</span>
+                <span className="font-medium text-[var(--text-muted)]">LAB</span>
               </span>
             )}
           </button>
@@ -400,7 +425,7 @@ export function App() {
             type="button"
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             onClick={() => setSidebarCollapsed((c) => !c)}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
           >
             {sidebarCollapsed ? (
               <PanelLeftOpen className="h-4 w-4" />
@@ -410,8 +435,8 @@ export function App() {
           </button>
         </div>
 
-        {/* Navigation links */}
-        <nav aria-label="Workspace navigation" className="flex flex-1 flex-col gap-1 p-2.5">
+        {/* Navigation links — taller comfortable tactile rows */}
+        <nav aria-label="Workspace navigation" className="flex flex-1 flex-col gap-1.5 p-3">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = mode === item.id;
@@ -422,23 +447,30 @@ export function App() {
                 aria-current={active ? 'page' : undefined}
                 title={sidebarCollapsed ? item.label : undefined}
                 onClick={() => navigateTo(item.id)}
-                className={`relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium transition whitespace-nowrap shrink-0 ${
+                className={`relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] transition whitespace-nowrap shrink-0 ${
                   active
-                    ? 'text-[var(--text-primary)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                } ${sidebarCollapsed ? 'justify-center' : ''}`}
+                    ? 'font-semibold text-[var(--text-primary)]'
+                    : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]'
+                } ${sidebarCollapsed ? 'justify-center px-2' : ''}`}
               >
                 {active && (
                   <motion.span
                     layoutId="sidebarActivePill"
                     transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                    className="absolute inset-0 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]"
-                  />
+                    className="absolute inset-0 rounded-xl border border-[var(--accent-brass-border)] bg-[var(--bg-elevated)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_6px_18px_-8px_rgba(0,0,0,0.65)]"
+                  >
+                    <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[var(--accent-brass)]" />
+                  </motion.span>
                 )}
-                <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                <Icon
+                  strokeWidth={active ? 2.25 : 1.9}
+                  className={`relative z-10 h-[18px] w-[18px] shrink-0 ${
+                    active ? 'text-[var(--accent-brass)]' : 'text-[var(--text-secondary)]'
+                  }`}
+                />
                 {!sidebarCollapsed && <span className="relative z-10">{item.label}</span>}
                 {!sidebarCollapsed && item.id === 'puzzles' && duePuzzleCount > 0 && (
-                  <span className="font-mono-num relative z-10 ml-auto rounded bg-[var(--accent-emerald-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-emerald)]">
+                  <span className="font-mono-num relative z-10 ml-auto rounded-md bg-[var(--accent-brass-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-brass)]">
                     {duePuzzleCount}
                   </span>
                 )}
@@ -447,89 +479,101 @@ export function App() {
           })}
         </nav>
 
-        {/* Bottom Utility Rail */}
-        <div className="space-y-1.5 border-t border-[var(--border-hairline)] p-2.5">
+        {/* Clean 2-Row Bottom Rail Footer */}
+        <div className="space-y-2 border-t border-[var(--border-hairline)] p-3">
+          {/* Row 1: Sync / Account status button */}
           <button
             type="button"
             onClick={handleDriveSync}
-            title="Sync encrypted snapshot to Google Drive appdata"
-            className={`flex w-full items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-2 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] whitespace-nowrap ${
-              sidebarCollapsed ? 'justify-center' : ''
+            title="Sync snapshot to Google Drive appdata"
+            className={`btn-tactile flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold whitespace-nowrap ${
+              sidebarCollapsed ? 'justify-center px-2' : ''
             }`}
           >
-            <Cloud className={`h-3.5 w-3.5 shrink-0 ${driveStatus.connected ? 'text-[var(--accent-emerald)]' : 'text-[var(--text-muted)]'}`} />
-            {!sidebarCollapsed && <span>{driveStatus.label}</span>}
+            <Cloud
+              className={`h-4 w-4 shrink-0 ${
+                driveStatus.connected ? 'text-[var(--accent-emerald)]' : 'text-[var(--accent-brass)]'
+              }`}
+            />
+            {!sidebarCollapsed && (
+              <span className="truncate text-[var(--text-primary)]">{driveStatus.label}</span>
+            )}
           </button>
 
-          <div className={`flex items-center gap-1.5 ${sidebarCollapsed ? 'flex-col' : ''}`}>
+          {/* Row 2: Sleek Icon Bar — Theme, Shortcuts, Board Style */}
+          <div
+            className={`grid gap-1.5 ${
+              sidebarCollapsed ? 'grid-cols-1' : 'grid-cols-3'
+            }`}
+          >
             <button
               type="button"
               onClick={handleToggleTheme}
-              title={`Switch to ${prefs.theme === 'obsidian' ? 'Graphite Studio' : 'Obsidian'}`}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-2 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap"
+              title={`Theme: ${prefs.theme === 'obsidian' ? 'Obsidian' : 'Graphite'} (click to switch)`}
+              aria-label="Toggle theme"
+              className="btn-tactile inline-flex h-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:text-[var(--accent-brass)]"
             >
               {prefs.theme === 'obsidian' ? (
-                <Sun className="h-3.5 w-3.5" />
+                <Sun className="h-4 w-4" />
               ) : (
-                <Moon className="h-3.5 w-3.5" />
+                <Moon className="h-4 w-4" />
               )}
-              {!sidebarCollapsed && (
-                <span>{prefs.theme === 'obsidian' ? 'Obsidian' : 'Graphite'}</span>
-              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleBoardStyle}
+              title={`Board: ${prefs.boardStyle === 'slate' ? 'Classic Slate' : 'Warm Walnut'} (click to switch)`}
+              aria-label="Toggle board style"
+              className="btn-tactile inline-flex h-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:text-[var(--accent-brass)]"
+            >
+              <Grid className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => setShortcutsOpen(true)}
-              aria-label="Keyboard shortcuts"
               title="Keyboard shortcuts"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              aria-label="Keyboard shortcuts"
+              className="btn-tactile inline-flex h-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:text-[var(--accent-brass)]"
             >
-              <Keyboard className="h-3.5 w-3.5" />
+              <Keyboard className="h-4 w-4" />
             </button>
           </div>
-
-          {!sidebarCollapsed && (
-            <div className="flex items-center gap-1.5 px-1 pt-1 text-[10px] font-medium text-[var(--text-muted)]">
-              <ShieldCheck className="h-3 w-3 text-[var(--accent-emerald)]" />
-              <span>100% Local · Zero Signup</span>
-            </div>
-          )}
         </div>
       </motion.aside>
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Header (hidden on lg+) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 px-3 backdrop-blur-md lg:hidden">
-          <div className="flex items-center gap-2">
+        {/* Mobile/Tablet Header */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-sidebar)]/95 px-3 backdrop-blur-md lg:hidden">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               aria-label="Open navigation menu"
               onClick={() => setMobileMenuOpen(true)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+              className="btn-tactile inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-primary)]"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <span className="text-sm font-semibold tracking-wider">
+            <span className="text-sm font-bold tracking-[0.06em]">
               <span className="text-[var(--text-primary)]">LUCENA</span>{' '}
-              <span className="font-normal text-[var(--text-muted)]">LAB</span>
+              <span className="font-medium text-[var(--text-muted)]">LAB</span>
             </span>
           </div>
 
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={handleDriveSync}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] whitespace-nowrap"
+              onClick={handleToggleBoardStyle}
+              aria-label="Toggle board style"
+              className="btn-tactile inline-flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)]"
             >
-              <Cloud className="h-3 w-3" />
-              {driveStatus.label}
+              <Grid className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               aria-label="Toggle monochrome theme"
               onClick={handleToggleTheme}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+              className="btn-tactile inline-flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)]"
             >
               {prefs.theme === 'obsidian' ? (
                 <Sun className="h-3.5 w-3.5" />
@@ -541,7 +585,7 @@ export function App() {
         </header>
 
         {/* Active workspace viewport */}
-        <main className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-1 flex-col px-3 py-4 sm:px-6 lg:py-5">
+        <main className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-1 flex-col px-3.5 py-4 sm:px-6 lg:py-5">
           <AnimatePresence mode="wait">
             <motion.div
               key={mode}
@@ -558,6 +602,7 @@ export function App() {
                   woodpecker={woodpecker}
                   onNavigate={navigateTo}
                   onImported={handleImported}
+                  onOpenFeaturedGame={handleOpenFeaturedGame}
                   onNotify={notify}
                 />
               )}
@@ -626,15 +671,18 @@ export function App() {
               )}
 
               {mode === 'tools' && (
-                <ToolsWorkspace prefs={prefs} onNotify={notify} />
+                <ToolsWorkspace
+                  prefs={prefs}
+                  onUpdatePrefs={updatePrefs}
+                  onNotify={notify}
+                />
               )}
             </motion.div>
           </AnimatePresence>
         </main>
 
-        {/* Affiliation Disclaimer Footer */}
         <footer className="border-t border-[var(--border-hairline)] px-4 py-2.5 text-center text-[11px] font-medium text-[var(--text-muted)]">
-          Lucena Lab — Independent open-source tool. Not affiliated with Chess.com or Lichess.
+          Lucena Lab · Independent tool, not affiliated with Chess.com or Lichess.
         </footer>
       </div>
 
@@ -654,12 +702,12 @@ export function App() {
               exit={{ x: -260 }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-[240px] flex-col border-r border-[var(--border-strong)] bg-[var(--bg-surface)] p-3"
+              className="flex h-full w-[250px] flex-col border-r border-[var(--border-strong)] bg-[var(--bg-sidebar)] p-3"
             >
               <div className="mb-3 flex items-center justify-between px-1">
-                <span className="text-sm font-semibold tracking-wider">
+                <span className="text-sm font-bold tracking-[0.06em]">
                   <span className="text-[var(--text-primary)]">LUCENA</span>{' '}
-                  <span className="font-normal text-[var(--text-muted)]">LAB</span>
+                  <span className="font-medium text-[var(--text-muted)]">LAB</span>
                 </span>
                 <button
                   type="button"
@@ -670,7 +718,7 @@ export function App() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <nav className="flex flex-col gap-1">
+              <nav className="flex flex-1 flex-col gap-1">
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const active = mode === item.id;
@@ -679,13 +727,13 @@ export function App() {
                       key={item.id}
                       type="button"
                       onClick={() => navigateTo(item.id)}
-                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium ${
+                      className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] ${
                         active
-                          ? 'border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                          ? 'border border-[var(--accent-brass-border)] bg-[var(--bg-elevated)] font-semibold text-[var(--text-primary)]'
+                          : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                       }`}
                     >
-                      <Icon className="h-4 w-4" />
+                      <Icon className={`h-4 w-4 ${active ? 'text-[var(--accent-brass)]' : ''}`} />
                       <span>{item.label}</span>
                     </button>
                   );
@@ -711,7 +759,7 @@ export function App() {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[360px] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-5 shadow-card"
+              className="card-sculpted w-full max-w-[360px] rounded-2xl p-5"
             >
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -725,14 +773,11 @@ export function App() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {SHORTCUTS.map((s) => (
-                  <div
-                    key={s.keys}
-                    className="flex items-center justify-between text-xs"
-                  >
+                  <div key={s.keys} className="flex items-center justify-between text-xs">
                     <span className="text-[var(--text-secondary)]">{s.action}</span>
-                    <kbd className="font-mono-num rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-primary)]">
+                    <kbd className="font-mono-num rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-brass)]">
                       {s.keys}
                     </kbd>
                   </div>

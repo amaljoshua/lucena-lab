@@ -1,5 +1,7 @@
 export type ThemeId = 'obsidian' | 'graphite';
 
+export type BoardStyle = 'slate' | 'walnut';
+
 export type WorkspaceMode =
   | 'home'
   | 'debrief'
@@ -167,6 +169,7 @@ export interface RepertoireEntry {
 
 export interface AppPreferences {
   theme: ThemeId;
+  boardStyle: BoardStyle;
   soundEnabled: boolean;
   showThreatArrow: boolean;
   blunderRetryMode: boolean;

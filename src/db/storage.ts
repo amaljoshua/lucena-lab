@@ -66,6 +66,7 @@ const LEGACY_GAME_IDS = new Set([
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
   theme: 'obsidian',
+  boardStyle: 'slate',
   soundEnabled: true,
   showThreatArrow: true,
   blunderRetryMode: false,

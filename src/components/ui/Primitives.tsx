@@ -74,10 +74,10 @@ export const SquashToggle: React.FC<{
       initial={{ scaleX: 1.09, scaleY: 0.89 }}
       animate={{ scaleX: 1, scaleY: 1 }}
       transition={{ type: 'spring', stiffness: 520, damping: 18 }}
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
         active
-          ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
-          : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+          ? 'border-[var(--accent-brass-border)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)] shadow-inner'
+          : 'btn-tactile text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
       } ${className}`}
     >
       {icon}
@@ -187,22 +187,22 @@ export const MorphProgressButton: React.FC<{
   return (
     <motion.div
       layout
-      className="relative inline-flex min-w-[168px] items-center overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)]"
+      className="relative inline-flex min-w-[168px] items-center overflow-hidden rounded-xl"
     >
       {busy ? (
-        <div className="relative flex w-full items-center justify-between gap-2 px-3 py-2 text-xs font-medium">
+        <div className="relative flex w-full items-center justify-between gap-2 px-3 py-2 text-xs font-semibold">
           <motion.div
-            className="pointer-events-none absolute inset-y-0 left-0 bg-[var(--accent-emerald-soft)]"
+            className="pointer-events-none absolute inset-y-0 left-0 bg-[var(--accent-brass-soft)]"
             animate={{ width: `${Math.max(4, Math.min(100, progressPercent))}%` }}
             transition={{ ease: [0.22, 1, 0.36, 1], duration: 0.25 }}
           />
-          <span className="font-mono-num relative z-10 truncate text-[var(--accent-emerald)]">
+          <span className="font-mono-num relative z-10 truncate text-[var(--accent-brass)]">
             {busyLabel}
           </span>
           <button
             type="button"
             onClick={onCancel}
-            className="relative z-10 rounded px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0"
+            className="relative z-10 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0"
           >
             Cancel
           </button>
@@ -211,7 +211,7 @@ export const MorphProgressButton: React.FC<{
         <MagneticButton
           type="button"
           onClick={onStart}
-          className="inline-flex w-full items-center justify-center gap-1.5 bg-[var(--text-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--bg-canvas)] transition hover:opacity-90"
+          className="btn-brass inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
         >
           {icon}
           <span>{label}</span>
@@ -319,7 +319,7 @@ export const LiquidBookmark: React.FC<{
       <motion.span
         animate={{
           scale: active ? [1, 1.28, 1] : 1,
-          color: active ? 'var(--accent-emerald)' : 'var(--text-secondary)',
+          color: active ? 'var(--accent-brass)' : 'var(--text-secondary)',
         }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       >

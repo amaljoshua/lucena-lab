@@ -21,6 +21,12 @@ function gridToSquare(col: number, row: number, orientation: PlayerColor): Squar
   return `${f}${r}` as Square;
 }
 
+interface FloatingBadge {
+  square: string;
+  label: string;
+  tone?: 'brass' | 'crimson' | 'emerald';
+}
+
 interface ChessBoardProps {
   fen: string;
   orientation?: PlayerColor;
@@ -30,6 +36,8 @@ interface ChessBoardProps {
   onMove?: (move: { from: string; to: string; promotion?: string }) => boolean | void | Promise<void>;
   showCoords?: boolean;
   highlightColor?: 'emerald' | 'amber' | 'crimson' | null;
+  floatingBadge?: FloatingBadge | null;
+  compactFrame?: boolean;
   className?: string;
 }
 
@@ -42,6 +50,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   onMove,
   showCoords = true,
   highlightColor = null,
+  floatingBadge = null,
+  compactFrame = false,
   className = '',
 }) => {
   const boardRef = useRef<HTMLDivElement>(null);
@@ -50,7 +60,6 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   const [userHighlights, setUserHighlights] = useState<Set<string>>(new Set());
   const rightDragStartRef = useRef<Square | null>(null);
 
-  // Drag state with pointer velocity tilt
   const [drag, setDrag] = useState<{
     from: Square;
     piece: { type: 'p' | 'n' | 'b' | 'r' | 'q' | 'k'; color: 'w' | 'b' };
@@ -60,7 +69,6 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   } | null>(null);
   const lastDragXRef = useRef<{ x: number; t: number }>({ x: 0, t: 0 });
 
-  // Pending pawn promotion picker
   const [pendingPromo, setPendingPromo] = useState<{
     from: Square;
     to: Square;
@@ -154,7 +162,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     setUserHighlights(new Set());
   };
 
-  const handlePointerDown = (e: React.PointerEvent, sq: Square, piece: { type: 'p' | 'n' | 'b' | 'r' | 'q' | 'k'; color: 'w' | 'b' } | null) => {
+  const handlePointerDown = (
+    e: React.PointerEvent,
+    sq: Square,
+    piece: { type: 'p' | 'n' | 'b' | 'r' | 'q' | 'k'; color: 'w' | 'b' } | null
+  ) => {
     if (e.button === 2) {
       e.preventDefault();
       rightDragStartRef.current = sq;
@@ -162,7 +174,6 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     }
     if (e.button !== 0 || !interactive) return;
 
-    // Clear right-click annotations on normal click
     if (userArrows.length > 0 || userHighlights.size > 0) {
       setUserArrows([]);
       setUserHighlights(new Set());
@@ -225,7 +236,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
           setUserArrows((prev) => {
             const exists = prev.some((a) => a.from === start && a.to === end);
             if (exists) return prev.filter((a) => !(a.from === start && a.to === end));
-            return [...prev, { from: start, to: end, color: 'emerald' }];
+            return [...prev, { from: start, to: end, color: 'amber' }];
           });
         }
       }
@@ -245,20 +256,24 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   const allArrows = useMemo(() => [...arrows, ...userArrows], [arrows, userArrows]);
 
   const arrowColorHex = (color: BoardArrow['color']) => {
-    if (color === 'emerald') return '#10B981';
-    if (color === 'amber') return '#F59E0B';
-    if (color === 'crimson') return '#F43F5E';
-    return '#A1A1AA';
+    if (color === 'emerald') return '#22C55E';
+    if (color === 'amber') return '#E5B54D';
+    if (color === 'crimson') return '#EF4444';
+    return '#94A3B8';
   };
+
+  const badgeGrid = floatingBadge ? squareToGrid(floatingBadge.square, orientation) : null;
 
   return (
     <div
-      className={`relative select-none rounded-xl border border-[var(--border-hairline)] bg-[var(--board-frame)] p-1.5 shadow-card ${className}`}
+      className={`relative select-none rounded-2xl border border-[var(--border-hairline)] border-t-[var(--border-specular)] bg-[var(--board-frame)] shadow-card ${
+        compactFrame ? 'p-1' : 'p-1.5'
+      } ${className}`}
       onContextMenu={(e) => e.preventDefault()}
     >
       <div
         ref={boardRef}
-        className="relative aspect-square w-full overflow-hidden rounded-lg touch-none"
+        className="relative aspect-square w-full overflow-hidden rounded-xl touch-none"
         onPointerMove={handleBoardPointerMove}
         onPointerUp={handleBoardPointerUp}
         onPointerCancel={() => setDrag(null)}
@@ -275,10 +290,14 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 
             const lastMoveBg =
               highlightColor === 'crimson'
-                ? 'var(--accent-crimson-soft)'
+                ? 'rgba(239, 68, 68, 0.36)'
                 : highlightColor === 'amber'
-                  ? 'var(--accent-amber-soft)'
-                  : 'rgba(16, 185, 129, 0.16)';
+                  ? 'rgba(245, 158, 11, 0.38)'
+                  : highlightColor === 'emerald'
+                    ? 'rgba(34, 197, 94, 0.32)'
+                    : isLight
+                      ? 'var(--board-last-light)'
+                      : 'var(--board-last-dark)';
 
             return (
               <div
@@ -287,12 +306,13 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 tabIndex={-1}
                 aria-label={`${sq}${piece ? ` ${piece.color === 'w' ? 'white' : 'black'} ${piece.type}` : ''}`}
                 onPointerDown={(e) => handlePointerDown(e, sq, piece)}
-                className="relative flex items-center justify-center cursor-pointer"
+                className={`relative flex items-center justify-center ${
+                  interactive ? 'cursor-pointer' : 'cursor-default'
+                }`}
                 style={{
                   backgroundColor: isLight ? 'var(--board-light)' : 'var(--board-dark)',
                 }}
               >
-                {/* Last move semantic highlight */}
                 {isLast && (
                   <div
                     className="pointer-events-none absolute inset-0"
@@ -300,67 +320,67 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   />
                 )}
 
-                {/* User right-click square highlight */}
                 {isUserHl && (
                   <div
                     className="pointer-events-none absolute inset-0"
-                    style={{ backgroundColor: 'rgba(245, 158, 11, 0.28)' }}
+                    style={{ backgroundColor: 'rgba(229, 181, 77, 0.42)' }}
                   />
                 )}
 
-                {/* Selected ring */}
                 {isSelected && (
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      boxShadow: 'inset 0 0 0 2px var(--accent-emerald)',
-                      backgroundColor: 'rgba(16, 185, 129, 0.18)',
+                      boxShadow: 'inset 0 0 0 2.5px var(--accent-brass)',
+                      backgroundColor: 'rgba(229, 181, 77, 0.30)',
                     }}
                   />
                 )}
 
-                {/* Check glow */}
                 {isCheck && (
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
                       background:
-                        'radial-gradient(circle, rgba(244,63,94,0.68) 0%, rgba(244,63,94,0.18) 65%, transparent 100%)',
+                        'radial-gradient(circle, rgba(239,68,68,0.8) 0%, rgba(239,68,68,0.22) 65%, transparent 100%)',
                     }}
                   />
                 )}
 
-                {/* Coordinates */}
                 {showCoords && col === 0 && (
                   <span
-                    className="font-mono-num pointer-events-none absolute left-1 top-0.5 text-[10px] font-medium leading-none opacity-75"
-                    style={{ color: 'var(--board-coord)' }}
+                    className="font-mono-num pointer-events-none absolute left-1 top-0.5 text-[10px] font-semibold leading-none"
+                    style={{
+                      color: isLight
+                        ? 'var(--board-coord-on-light)'
+                        : 'var(--board-coord-on-dark)',
+                    }}
                   >
                     {sq[1]}
                   </span>
                 )}
                 {showCoords && row === 7 && (
                   <span
-                    className="font-mono-num pointer-events-none absolute bottom-0.5 right-1 text-[10px] font-medium leading-none opacity-75"
-                    style={{ color: 'var(--board-coord)' }}
+                    className="font-mono-num pointer-events-none absolute bottom-0.5 right-1 text-[10px] font-semibold leading-none"
+                    style={{
+                      color: isLight
+                        ? 'var(--board-coord-on-light)'
+                        : 'var(--board-coord-on-dark)',
+                    }}
                   >
                     {sq[0]}
                   </span>
                 )}
 
-                {/* Legal target indicators */}
                 {isTarget && !isCapture && (
-                  <div className="pointer-events-none h-2.5 w-2.5 rounded-full bg-[var(--accent-emerald)] opacity-65" />
+                  <div className="pointer-events-none h-3 w-3 rounded-full bg-[#14120B]/30 ring-1 ring-black/10" />
                 )}
                 {isTarget && isCapture && (
-                  <div
-                    className="pointer-events-none absolute inset-1 rounded-full border-2 border-[var(--accent-emerald)] opacity-75"
-                  />
+                  <div className="pointer-events-none absolute inset-1 rounded-full border-[3.5px] border-[#14120B]/35" />
                 )}
 
-                {/* Piece */}
                 {piece && !isBeingDragged && (
-                  <div className="relative z-10 h-[84%] w-[84%] transition-transform duration-150 hover:scale-[1.03]">
+                  <div className="relative z-10 h-[90%] w-[90%] transition-transform duration-150 hover:scale-[1.03]">
                     <ChessPieceSvg type={piece.type} color={piece.color} />
                   </div>
                 )}
@@ -386,7 +406,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   refY="2.25"
                   orient="auto"
                 >
-                  <path d="M0,0 L4.5,2.25 L0,4.5 Z" fill={arrowColorHex(c)} opacity="0.92" />
+                  <path d="M0,0 L4.5,2.25 L0,4.5 Z" fill={arrowColorHex(c)} opacity="0.94" />
                 </marker>
               ))}
             </defs>
@@ -410,14 +430,37 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   x2={endX}
                   y2={endY}
                   stroke={arrowColorHex(arrow.color)}
-                  strokeWidth="12"
+                  strokeWidth="13"
                   strokeLinecap="round"
-                  opacity="0.82"
+                  opacity="0.86"
                   markerEnd={`url(#arrow-head-${arrow.color})`}
                 />
               );
             })}
           </svg>
+        )}
+
+        {/* Optional Floating Move Badge (e.g. "M3" or "!!" on Daily Puzzle key square) */}
+        {floatingBadge && badgeGrid && (
+          <div
+            className={`font-mono-num pointer-events-none absolute z-30 flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold shadow-md ring-1 ring-black/25 ${
+              badgeGrid.row === 0 ? 'translate-y-0.5' : '-translate-y-1/3'
+            } ${
+              badgeGrid.col >= 6 ? '-translate-x-1/2' : 'translate-x-1/4'
+            } ${
+              floatingBadge.tone === 'crimson'
+                ? 'bg-[var(--accent-crimson)] text-white'
+                : floatingBadge.tone === 'emerald'
+                  ? 'bg-[var(--accent-emerald)] text-[#0A160E]'
+                  : 'bg-[var(--accent-brass)] text-[var(--accent-brass-ink)]'
+            }`}
+            style={{
+              left: `${(badgeGrid.col + 0.5) * 12.5}%`,
+              top: `${badgeGrid.row * 12.5}%`,
+            }}
+          >
+            {floatingBadge.label}
+          </div>
         )}
 
         {/* Dragged lifted piece with velocity tilt */}
@@ -449,7 +492,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
-                className="flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2.5 shadow-card"
+                className="flex items-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2.5 shadow-card"
                 onClick={(e) => e.stopPropagation()}
               >
                 {(['q', 'r', 'b', 'n'] as const).map((promo) => (
@@ -464,7 +507,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                       });
                       setPendingPromo(null);
                     }}
-                    className="h-14 w-14 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 transition hover:border-[var(--accent-emerald)] hover:bg-[var(--bg-hover)] whitespace-nowrap shrink-0"
+                    className="btn-tactile h-14 w-14 rounded-xl p-1.5 whitespace-nowrap shrink-0"
                   >
                     <ChessPieceSvg type={promo} color={pendingPromo.color} />
                   </button>
@@ -479,7 +522,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 };
 
 /**
- * Render a clean monochrome PNG snapshot of any FEN position for sharing/download.
+ * Render a clean high-contrast PNG snapshot of any FEN position for sharing/download.
  */
 export async function exportBoardSnapshotPng(params: {
   fen: string;
@@ -499,23 +542,22 @@ export async function exportBoardSnapshotPng(params: {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  ctx.fillStyle = '#09090B';
+  ctx.fillStyle = '#121210';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Header metadata
-  ctx.fillStyle = '#F4F4F5';
-  ctx.font = '600 28px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#F5F2EB';
+  ctx.font = '700 28px Inter, system-ui, sans-serif';
   ctx.fillText(params.title || 'Lucena Lab Position', pad, 52);
 
   if (params.subtitle) {
-    ctx.fillStyle = '#A1A1AA';
+    ctx.fillStyle = '#A8A399';
     ctx.font = '500 18px JetBrains Mono, monospace';
     ctx.fillText(params.subtitle, pad, 82);
   }
 
   if (params.evalLabel) {
-    ctx.fillStyle = '#10B981';
-    ctx.font = '600 24px JetBrains Mono, monospace';
+    ctx.fillStyle = '#E5B54D';
+    ctx.font = '700 24px JetBrains Mono, monospace';
     ctx.textAlign = 'right';
     ctx.fillText(params.evalLabel, size - pad, 56);
     ctx.textAlign = 'left';
@@ -526,14 +568,13 @@ export async function exportBoardSnapshotPng(params: {
   const chess = new Chess(params.fen);
   const board = chess.board();
 
-  // Board squares
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const sq = gridToSquare(c, r, orientation)!;
       const fi = FILES.indexOf(sq[0]);
       const ri = RANKS.indexOf(sq[1]);
       const isLight = (fi + ri) % 2 === 0;
-      ctx.fillStyle = isLight ? '#2A2A30' : '#161619';
+      ctx.fillStyle = isLight ? '#D8DFE6' : '#6F859B';
       ctx.fillRect(pad + c * sqSize, offsetY + r * sqSize, sqSize, sqSize);
 
       const piece = board[ri][fi];
@@ -546,8 +587,8 @@ export async function exportBoardSnapshotPng(params: {
         ctx.font = `${Math.round(sqSize * 0.72)}px serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = piece.color === 'w' ? '#F4F4F5' : '#09090B';
-        ctx.strokeStyle = piece.color === 'w' ? '#18181B' : '#A1A1AA';
+        ctx.fillStyle = piece.color === 'w' ? '#F7F3EA' : '#1F1E1C';
+        ctx.strokeStyle = piece.color === 'w' ? '#1D1B18' : '#141312';
         ctx.lineWidth = 2;
         const cx = pad + c * sqSize + sqSize / 2;
         const cy = offsetY + r * sqSize + sqSize / 2 + 2;
@@ -557,15 +598,14 @@ export async function exportBoardSnapshotPng(params: {
     }
   }
 
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.strokeStyle = 'rgba(229,181,77,0.35)';
   ctx.lineWidth = 2;
   ctx.strokeRect(pad, offsetY, boardSize, boardSize);
 
-  // Watermark
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#71717A';
+  ctx.fillStyle = '#78736A';
   ctx.font = '500 15px JetBrains Mono, monospace';
-  ctx.fillText('lucena-lab · independent studio', size - pad, offsetY + boardSize + 36);
+  ctx.fillText('lucena lab · independent studio', size - pad, offsetY + boardSize + 36);
 
   const link = document.createElement('a');
   link.download = `lucena-lab-${Date.now()}.png`;
