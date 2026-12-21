@@ -19,7 +19,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   onNotify,
 }) => {
   const [tab, setTab] = useState<'api' | 'pgn'>('api');
-  const [platform, setPlatform] = useState<'lichess' | 'chesscom'>('lichess');
+  const [platform, setPlatform] = useState<'lichess' | 'chesscom'>('chesscom');
   const [username, setUsername] = useState('');
   const [pgnText, setPgnText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -127,7 +127,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                       : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  {t === 'api' ? 'Lichess / Chess.com' : 'Paste PGN / FEN'}
+                  {t === 'api' ? 'Chess.com / Lichess' : 'Paste PGN / FEN'}
                 </button>
               ))}
             </div>
@@ -135,7 +135,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             {tab === 'api' ? (
               <form onSubmit={handleApiImport} className="mt-4 space-y-3">
                 <div className="grid grid-cols-2 gap-2">
-                  {(['lichess', 'chesscom'] as const).map((p) => (
+                  {(['chesscom', 'lichess'] as const).map((p) => (
                     <button
                       key={p}
                       type="button"

@@ -140,7 +140,7 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
   onOpenFeaturedGame,
   onNotify,
 }) => {
-  const [sourceKind, setSourceKind] = useState<ImportKind>('lichess');
+  const [sourceKind, setSourceKind] = useState<ImportKind>('chesscom');
   const [inputVal, setInputVal] = useState('');
   const [busy, setBusy] = useState(false);
   const [timePreset, setTimePreset] = useState<TimePreset>('10+0');

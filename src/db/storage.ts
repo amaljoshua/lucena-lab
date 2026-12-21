@@ -73,7 +73,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   analysisDepth: 12,
   boardOrientation: 'w',
   preferredUsername: '',
-  preferredPlatform: 'lichess',
+  preferredPlatform: 'chesscom',
 };
 
 let dbPromise: Promise<IDBPDatabase<LucenaDB>> | null = null;
@@ -269,7 +269,14 @@ export async function loadPreferences(): Promise<AppPreferences> {
   try {
     const db = await getDb();
     const raw = (await db.get('meta', 'preferences')) as Partial<AppPreferences> | undefined;
-    return { ...DEFAULT_PREFERENCES, ...(raw ?? {}) };
+    const migrated = await db.get('meta', 'platformDefaultChessComV1');
+    const merged: AppPreferences = { ...DEFAULT_PREFERENCES, ...(raw ?? {}) };
+    if (!migrated) {
+      merged.preferredPlatform = 'chesscom';
+      await db.put('meta', merged, 'preferences');
+      await db.put('meta', true, 'platformDefaultChessComV1');
+    }
+    return merged;
   } catch {
     return DEFAULT_PREFERENCES;
   }

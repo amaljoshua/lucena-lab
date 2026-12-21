@@ -18,7 +18,7 @@ export const InsightsWorkspace: React.FC<InsightsWorkspaceProps> = ({
 
   // Opponent Scouting Sheet state
   const [scoutUser, setScoutUser] = useState('');
-  const [scoutPlatform, setScoutPlatform] = useState<'lichess' | 'chesscom'>('lichess');
+  const [scoutPlatform, setScoutPlatform] = useState<'lichess' | 'chesscom'>('chesscom');
   const [scoutBusy, setScoutBusy] = useState(false);
   const [scoutGames, setScoutGames] = useState<StoredGame[]>([]);
 
@@ -323,8 +323,8 @@ export const InsightsWorkspace: React.FC<InsightsWorkspaceProps> = ({
               onChange={(e) => setScoutPlatform(e.target.value as 'lichess' | 'chesscom')}
               className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-2 text-xs font-medium text-[var(--text-primary)]"
             >
-              <option value="lichess">Lichess</option>
               <option value="chesscom">Chess.com</option>
+              <option value="lichess">Lichess</option>
             </select>
             <input
               type="text"
