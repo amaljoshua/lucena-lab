@@ -1,12 +1,14 @@
 export type ThemeId = 'obsidian' | 'graphite';
 
 export type WorkspaceMode =
+  | 'home'
   | 'debrief'
   | 'analysis'
   | 'puzzles'
   | 'openings'
   | 'endgames'
-  | 'insights';
+  | 'insights'
+  | 'tools';
 
 export type MoveClassification =
   | 'brilliant'
@@ -126,6 +128,8 @@ export interface BlunderPuzzle {
   moveNumber: number;
   playedMoveSan: string;
   playedMoveUci: string;
+  /** Exact notation of the move right before the puzzle (e.g. "8... Nxe4", "9... b5") */
+  precedingMoveLabel?: string;
   bestMoveSan: string;
   bestMoveUci: string;
   bestLineUci: string[];
@@ -196,4 +200,24 @@ export interface BoardArrow {
   from: string;
   to: string;
   color: 'emerald' | 'amber' | 'crimson' | 'zinc';
+}
+
+export interface WoodpeckerCycleRecord {
+  cycle: number;
+  targetDays: number;
+  elapsedSeconds: number;
+  solved: number;
+  total: number;
+  accuracy: number;
+  completedAt?: number;
+}
+
+export interface WoodpeckerState {
+  setName: string;
+  currentCycle: number;
+  currentIndex: number;
+  activeStartedAt: number;
+  solvedInCycle: number;
+  attemptsInCycle: number;
+  history: WoodpeckerCycleRecord[];
 }

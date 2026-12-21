@@ -48,7 +48,7 @@ import {
   formatEval,
   formatTimeSpent,
 } from '../../lib/evalMath';
-import { buildShareHash } from '../../lib/pgnParser';
+import { createShareLink } from '../../lib/edgeClient';
 import { getSharedEngine } from '../../engine/stockfishWorker';
 import { type AnalysisProgress } from '../../engine/gameAnalyzer';
 import { playMoveSound } from '../../lib/sound';
@@ -634,13 +634,21 @@ export const DebriefWorkspace: React.FC<DebriefWorkspaceProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         if (!activeGame) return;
-                        const hash = buildShareHash({ pgn: activeGame.pgn });
-                        const url = `${window.location.origin}${window.location.pathname}${hash}`;
-                        navigator.clipboard?.writeText(url);
+                        const res = await createShareLink({
+                          title: `${activeGame.white} vs. ${activeGame.black}`,
+                          pgnOrFen: activeGame.pgn,
+                        });
+                        navigator.clipboard?.writeText(res.url);
                         setExportOpen(false);
-                        onNotify('Share link copied', 'Encoded full PGN in URL hash.', 'emerald');
+                        onNotify(
+                          res.mode === 'short' ? 'Short share link copied' : 'Share URL copied',
+                          res.mode === 'short'
+                            ? 'Stored in shared edge cache.'
+                            : 'Compressed via lz-string hash (offline-safe).',
+                          'emerald'
+                        );
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] whitespace-nowrap"
                     >

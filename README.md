@@ -1,17 +1,26 @@
 # Lucena Lab
 
-A zero-cost, 100% client-side monochrome chess analysis and active training studio powered by React, TypeScript, Vite, Tailwind CSS, Framer Motion, `chess.js`, `idb`, and Stockfish WASM running in a dedicated Web Worker.
+A zero-cost, high-usage-proof monochrome chess hub and analysis studio powered by React, TypeScript, Vite, Tailwind CSS, Framer Motion, `chess.js`, `idb`, `lz-string`, and Stockfish WASM running in a dedicated Web Worker.
 
 > Independent open-source tool. Not affiliated with Chess.com or Lichess.
 
-## Studio Tabs
+## High-Usage-Proof Architecture
 
-1. **Debrief:** Post-game accuracy breakdown, vertical eval bar, evaluation curve, move sheet, archive, blunder-retry mode, and PGN/username imports. Ships with three classic historic master games (Morphy's *Opera Game*, Réti vs. Tartakower, and Anderssen's *Immortal Game*).
-2. **Analysis:** Standalone freeform analysis board starting immediately at the standard position — live Stockfish Multi-PV 1/2/3 lines, adjustable depth, branching variation tree (promote/delete sidelines), board editor, `Load FEN` / `Load PGN`, `Practice vs Engine`, `Send to Debrief`, and IndexedDB auto-persistence.
-3. **Puzzles:** SM-2 spaced-repetition turning-point queue with 3D depth-stacked cards, hints, **Beat the Engine** continuation drills, and clock-aware Time Pressure mode.
-4. **Openings:** Personal Opening Tree & leak finder, plus Lichess Opening Explorer weighted Repertoire Sparring Bot with deviation alerts.
-5. **Endgames:** Curated theoretical positions (Lucena, Philidor, Opposition, Bishop vs Knight, Rook vs Pawns), archive leak pull, and 30-second Coordinate / Square Color / Knight Distance warmup drills.
-6. **Insights:** Phase accuracy vs. clock habits, 30-minute session tilt & fatigue tracker, and Opponent Scouting dossier (Chess.com / Lichess public APIs).
+- **Hosting:** Cloudflare Pages (`public/_headers`) or Vercel (`vercel.json`) with COOP/COEP headers for WASM isolation.
+- **Engine:** 100% browser-side Stockfish WASM Web Worker.
+- **Local Storage:** `IndexedDB` (`idb`) stores games, SM-2 blunder deck, Woodpecker cycles, and the branching `Analysis` variation tree with zero signup required.
+- **Optional Cloud Sync:** Google Drive `drive.appdata` adapter ([src/lib/driveSync.ts](src/lib/driveSync.ts)) — enable by setting `VITE_GOOGLE_CLIENT_ID`. Falls back gracefully to **Local Only**.
+- **Optional Shared Edge Cache & Short Links:** Cloudflare D1 schema ([schema/d1.sql](schema/d1.sql)) + Pages Functions ([functions/](functions/)) for opening eval cache (`ply <= 20`) and `/s/:slug` short study links. Falls back seamlessly to `#lz=...` compressed URL hashes ([src/lib/edgeClient.ts](src/lib/edgeClient.ts)) when offline or unconfigured.
+
+## Navigation Rail (8 Single-Word Tabs)
+
+`Home` · `Debrief` · `Analysis` · `Puzzles` (SM-2 Blunder Deck + Woodpecker Method) · `Openings` · `Endgames` · `Insights` · `Tools`
+
+## Seeded Historic Master Games
+
+- **Paul Morphy vs. Duke Karl & Count Isouard** (`C41 · Philidor Defense (The Opera Game)`, `1858 · Paris`) — Puzzle: `After 9... b5` → `10. Nxb5!`
+- **Richard Réti vs. Savielly Tartakower** (`B15 · Caro-Kann Defense`, `1910 · Vienna`) — Puzzle: `After 8... Nxe4` → `9. Qd8+!` (`Forced Mate / M3`)
+- **Adolf Anderssen vs. Lionel Kieseritzky** (`C33 · King's Gambit Accepted (The Immortal Game)`, `1851 · London`) — Puzzle: `After 17... Qxb2` → `18. Bd6!`
 
 ## Development
 
@@ -19,13 +28,4 @@ A zero-cost, 100% client-side monochrome chess analysis and active training stud
 npm install
 npm run dev
 npm run build
-```
-
-## Hosting Headers (COOP / COEP)
-
-Both `public/_headers` (Cloudflare Pages) and `vercel.json` (Vercel) include:
-
-```
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
 ```

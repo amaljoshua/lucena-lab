@@ -10,8 +10,8 @@
   --border-hairline: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
 
-  --board-dark: #161619;
-  --board-light: #2a2a30;
+  --board-dark: #1b1e24;
+  --board-light: #2e333d;
   --board-frame: #0e0e11;
   --board-coord: #71717a;
 
@@ -62,8 +62,8 @@
   --border-hairline: rgba(255, 255, 255, 0.1);
   --border-strong: rgba(255, 255, 255, 0.17);
 
-  --board-dark: #1f2228;
-  --board-light: #343942;
+  --board-dark: #242933;
+  --board-light: #3b4252;
   --board-frame: #16181c;
   --board-coord: #64748b;
 

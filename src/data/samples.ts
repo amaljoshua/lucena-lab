@@ -184,6 +184,13 @@ export function buildStarterPuzzles(): BlunderPuzzle[] {
     const solutionMove = history[seed.puzzle.plyBefore];
     const solutionUci = `${solutionMove.from}${solutionMove.to}${solutionMove.promotion ?? ''}`;
 
+    // Compute exact notation of preceding blunder (e.g. "8... Nxe4", "9... b5", "17... Qxb2")
+    const prevMove = seed.puzzle.plyBefore > 0 ? history[seed.puzzle.plyBefore - 1] : undefined;
+    const prevNum = Math.ceil(seed.puzzle.plyBefore / 2);
+    const precedingMoveLabel = prevMove
+      ? `${prevNum}${prevMove.color === 'b' ? '... ' : '. '}${prevMove.san}`
+      : seed.puzzle.playedBlunderSan;
+
     const lineUci: string[] = [];
     const lineSan: string[] = [];
     for (let j = seed.puzzle.plyBefore; j < Math.min(history.length, seed.puzzle.plyBefore + 5); j++) {
@@ -202,6 +209,7 @@ export function buildStarterPuzzles(): BlunderPuzzle[] {
       moveNumber: Math.floor(seed.puzzle.plyBefore / 2) + 1,
       playedMoveSan: seed.puzzle.playedBlunderSan,
       playedMoveUci: seed.puzzle.playedBlunderUci,
+      precedingMoveLabel,
       bestMoveSan: solutionMove.san,
       bestMoveUci: solutionUci,
       bestLineUci: lineUci,

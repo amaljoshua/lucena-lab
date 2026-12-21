@@ -4,6 +4,7 @@ import type {
   BlunderPuzzle,
   RepertoireEntry,
   StoredGame,
+  WoodpeckerState,
 } from '../types/chess';
 
 export interface AnalysisTreeNode {
@@ -55,7 +56,7 @@ const DB_NAME = 'lucena-lab-db';
 const DB_VERSION = 2;
 
 /** Bump whenever seeded master games / puzzles change so caches migrate automatically. */
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 4;
 
 const LEGACY_GAME_IDS = new Set([
   'sample-caro-kann',
@@ -146,12 +147,19 @@ export async function migrateLegacySeeds(
     };
   }
 
-  // Keep non-legacy user-imported games & puzzles
+  // Keep only non-legacy user-imported games & puzzles (and never duplicate or overwrite refreshed seed IDs)
+  const newGameIds = new Set(newGames.map((g) => g.id));
+  const newPuzzleIds = new Set(newPuzzles.map((p) => p.id));
+
   const keptGames = existingGames.filter(
-    (g) => !LEGACY_GAME_IDS.has(g.id) && !/lindqvist|reyes|takahashi/i.test(`${g.white} ${g.black}`)
+    (g) =>
+      !newGameIds.has(g.id) &&
+      !LEGACY_GAME_IDS.has(g.id) &&
+      !/lindqvist|reyes|takahashi/i.test(`${g.white} ${g.black}`)
   );
   const keptPuzzles = existingPuzzles.filter(
     (p) =>
+      !newPuzzleIds.has(p.id) &&
       !p.id.startsWith('starter-pz-') &&
       !LEGACY_GAME_IDS.has(p.gameId) &&
       !/lindqvist|reyes|back-rank motif|you vs|vs you/i.test(`${p.gameLabel} ${p.openingName}`)
@@ -287,6 +295,35 @@ export async function saveAnalysisState(state: SavedAnalysisState): Promise<void
     await db.put('meta', state, 'analysisState');
   } catch {
     // ignore storage quota errors
+  }
+}
+
+export const DEFAULT_WOODPECKER_STATE: WoodpeckerState = {
+  setName: 'Classic Tactical Set',
+  currentCycle: 1,
+  currentIndex: 0,
+  activeStartedAt: Date.now(),
+  solvedInCycle: 0,
+  attemptsInCycle: 0,
+  history: [],
+};
+
+export async function loadWoodpeckerState(): Promise<WoodpeckerState> {
+  try {
+    const db = await getDb();
+    const raw = (await db.get('meta', 'woodpeckerState')) as Partial<WoodpeckerState> | undefined;
+    return { ...DEFAULT_WOODPECKER_STATE, ...(raw ?? {}) };
+  } catch {
+    return DEFAULT_WOODPECKER_STATE;
+  }
+}
+
+export async function saveWoodpeckerState(state: WoodpeckerState): Promise<void> {
+  try {
+    const db = await getDb();
+    await db.put('meta', state, 'woodpeckerState');
+  } catch {
+    // ignore quota errors
   }
 }
 

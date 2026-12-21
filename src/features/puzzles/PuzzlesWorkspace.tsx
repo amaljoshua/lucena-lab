@@ -8,7 +8,7 @@ import {
   Swords,
   Trash2,
 } from 'lucide-react';
-import type { AppPreferences, BlunderPuzzle, BoardArrow } from '../../types/chess';
+import type { AppPreferences, BlunderPuzzle, BoardArrow, WoodpeckerState } from '../../types/chess';
 import { ChessBoard } from '../../components/chess/ChessBoard';
 import {
   CheckmarkDraw,
@@ -23,8 +23,10 @@ import { playMoveSound } from '../../lib/sound';
 
 interface PuzzlesWorkspaceProps {
   puzzles: BlunderPuzzle[];
+  woodpecker: WoodpeckerState;
   prefs: AppPreferences;
   onRatePuzzle: (puzzle: BlunderPuzzle, quality: 1 | 3 | 4 | 5) => void;
+  onUpdateWoodpecker: (next: WoodpeckerState) => void;
   onDeletePuzzle: (id: string) => void;
   onResetDeck: () => void;
   onNotify: (title: string, description?: string, tone?: 'neutral' | 'emerald' | 'amber' | 'crimson') => void;
@@ -32,12 +34,15 @@ interface PuzzlesWorkspaceProps {
 
 export const PuzzlesWorkspace: React.FC<PuzzlesWorkspaceProps> = ({
   puzzles,
+  woodpecker,
   prefs,
   onRatePuzzle,
+  onUpdateWoodpecker,
   onDeletePuzzle,
   onResetDeck,
   onNotify,
 }) => {
+  const [deckMode, setDeckMode] = useState<'deck' | 'woodpecker'>('deck');
   const [filter, setFilter] = useState<'due' | 'all' | 'mastered'>('due');
   const [activeIndex, setActiveIndex] = useState(0);
   const [timePressure, setTimePressure] = useState(false);
@@ -49,6 +54,7 @@ export const PuzzlesWorkspace: React.FC<PuzzlesWorkspaceProps> = ({
   const [hintShown, setHintShown] = useState(false);
 
   const visibleQueue = useMemo(() => {
+    if (deckMode === 'woodpecker') return puzzles;
     const now = Date.now();
     if (filter === 'due') {
       return puzzles.filter((p) => !p.mastered && p.dueDate <= now + 1000 * 60 * 5);
@@ -57,9 +63,12 @@ export const PuzzlesWorkspace: React.FC<PuzzlesWorkspaceProps> = ({
       return puzzles.filter((p) => p.mastered);
     }
     return puzzles;
-  }, [puzzles, filter]);
+  }, [puzzles, filter, deckMode]);
 
-  const activePuzzle = visibleQueue[activeIndex] ?? visibleQueue[0] ?? null;
+  const activePuzzle =
+    deckMode === 'woodpecker'
+      ? visibleQueue[woodpecker.currentIndex % Math.max(1, visibleQueue.length)] ?? null
+      : visibleQueue[activeIndex] ?? visibleQueue[0] ?? null;
   const hasClockData = activePuzzle?.clockRemaining !== undefined;
 
   useEffect(() => {
@@ -173,6 +182,47 @@ export const PuzzlesWorkspace: React.FC<PuzzlesWorkspaceProps> = ({
       setBoardFen(chess.fen());
       setStatus('solved');
       playMoveSound('success', prefs.soundEnabled);
+      if (deckMode === 'woodpecker') {
+        const nextSolved = woodpecker.solvedInCycle + 1;
+        const nextAttempts = woodpecker.attemptsInCycle + 1;
+        const nextIdx = (woodpecker.currentIndex + 1) % Math.max(1, puzzles.length);
+        const finishedCycle = nextSolved >= puzzles.length;
+        if (finishedCycle) {
+          const elapsed = Math.round((Date.now() - woodpecker.activeStartedAt) / 1000);
+          onUpdateWoodpecker({
+            ...woodpecker,
+            currentCycle: woodpecker.currentCycle + 1,
+            currentIndex: 0,
+            activeStartedAt: Date.now(),
+            solvedInCycle: 0,
+            attemptsInCycle: 0,
+            history: [
+              ...woodpecker.history,
+              {
+                cycle: woodpecker.currentCycle,
+                targetDays: Math.max(1, Math.round(28 / Math.pow(2, woodpecker.currentCycle - 1))),
+                elapsedSeconds: elapsed,
+                solved: nextSolved,
+                total: puzzles.length,
+                accuracy: Math.round((nextSolved / Math.max(1, nextAttempts)) * 100),
+                completedAt: Date.now(),
+              },
+            ],
+          });
+          onNotify(
+            `Woodpecker Cycle ${woodpecker.currentCycle} complete!`,
+            `Starting Cycle ${woodpecker.currentCycle + 1} with halved target time.`,
+            'emerald'
+          );
+        } else {
+          onUpdateWoodpecker({
+            ...woodpecker,
+            currentIndex: nextIdx,
+            solvedInCycle: nextSolved,
+            attemptsInCycle: nextAttempts,
+          });
+        }
+      }
       onNotify(
         'Puzzle solved',
         activePuzzle.mateIn
@@ -182,6 +232,12 @@ export const PuzzlesWorkspace: React.FC<PuzzlesWorkspaceProps> = ({
       );
     } else {
       setStatus('wrong');
+      if (deckMode === 'woodpecker') {
+        onUpdateWoodpecker({
+          ...woodpecker,
+          attemptsInCycle: woodpecker.attemptsInCycle + 1,
+        });
+      }
       playMoveSound('error', prefs.soundEnabled);
       window.setTimeout(() => {
         setBoardFen(activePuzzle.fen);
@@ -323,33 +379,73 @@ export const PuzzlesWorkspace: React.FC<PuzzlesWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* Right: 3D depth-stacked card carousel + SM-2 rating + queue */}
+        {/* Right: Deck/Woodpecker toggle + 3D depth-stacked card carousel + SM-2 rating + queue */}
         <div className="flex min-h-0 w-full min-w-0 flex-col gap-3">
-          <div className="inline-flex w-fit rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
-            {(['due', 'all', 'mastered'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => {
-                  setFilter(tab);
-                  setActiveIndex(0);
-                }}
-                className={`relative rounded-md px-3 py-1 text-[11px] font-medium capitalize transition whitespace-nowrap shrink-0 ${
-                  filter === tab
-                    ? 'text-[var(--text-primary)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {filter === tab && (
-                  <motion.span
-                    layoutId="puzzleFilterTab"
-                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                    className="absolute inset-0 rounded-md bg-[var(--bg-elevated)]"
-                  />
-                )}
-                <span className="relative z-10">{tab}</span>
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex w-fit rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
+              {(
+                [
+                  { id: 'deck', label: 'Blunder Deck' },
+                  { id: 'woodpecker', label: 'Woodpecker' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setDeckMode(m.id);
+                    setActiveIndex(0);
+                  }}
+                  className={`relative rounded-md px-3 py-1 text-[11px] font-medium transition whitespace-nowrap shrink-0 ${
+                    deckMode === m.id
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {deckMode === m.id && (
+                    <motion.span
+                      layoutId="puzzleModeTab"
+                      transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                      className="absolute inset-0 rounded-md bg-[var(--bg-elevated)]"
+                    />
+                  )}
+                  <span className="relative z-10">{m.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {deckMode === 'deck' ? (
+              <div className="inline-flex w-fit rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
+                {(['due', 'all', 'mastered'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => {
+                      setFilter(tab);
+                      setActiveIndex(0);
+                    }}
+                    className={`relative rounded-md px-2.5 py-1 text-[11px] font-medium capitalize transition whitespace-nowrap shrink-0 ${
+                      filter === tab
+                        ? 'text-[var(--text-primary)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {filter === tab && (
+                      <motion.span
+                        layoutId="puzzleFilterTab"
+                        transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                        className="absolute inset-0 rounded-md bg-[var(--bg-elevated)]"
+                      />
+                    )}
+                    <span className="relative z-10">{tab}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="font-mono-num text-[11px] font-semibold text-[var(--accent-amber)]">
+                Cycle {woodpecker.currentCycle} · {woodpecker.solvedInCycle}/{puzzles.length}
+              </span>
+            )}
           </div>
 
           <div className="relative min-h-[230px] pt-2">
@@ -379,7 +475,7 @@ export const PuzzlesWorkspace: React.FC<PuzzlesWorkspaceProps> = ({
                         {card.gameLabel}
                       </h3>
                       <p className="font-mono-num mt-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-                        Move {card.moveNumber} · After {card.playedMoveSan}
+                        After {card.precedingMoveLabel ?? card.playedMoveSan}
                         {card.venue ? ` · ${card.venue}` : ''}
                         {card.clockRemaining !== undefined
                           ? ` · ${formatClock(card.clockRemaining)}`
@@ -504,7 +600,7 @@ export const PuzzlesWorkspace: React.FC<PuzzlesWorkspaceProps> = ({
                           {p.gameLabel}
                         </p>
                         <p className="font-mono-num truncate text-[10px] font-medium text-[var(--text-muted)]">
-                          M{p.moveNumber} · After {p.playedMoveSan}
+                          After {p.precedingMoveLabel ?? p.playedMoveSan}
                           {p.venue ? ` · ${p.venue}` : ''}
                         </p>
                       </div>

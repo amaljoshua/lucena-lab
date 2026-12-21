@@ -40,7 +40,9 @@ import {
 } from '../../db/storage';
 import { getSharedEngine } from '../../engine/stockfishWorker';
 import { formatEval } from '../../lib/evalMath';
-import { buildShareHash, parsePgnToGame } from '../../lib/pgnParser';
+import { createShareLink } from '../../lib/edgeClient';
+import { parsePgnToGame } from '../../lib/pgnParser';
+import { buildSampleGames } from '../../data/samples';
 import { playMoveSound } from '../../lib/sound';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -769,7 +771,31 @@ export const AnalysisWorkspace: React.FC<AnalysisWorkspaceProps> = ({
                 placeholder="Paste PGN moves to load into the branching variation tree…"
                 className="font-mono-num w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-xs text-[var(--text-primary)]"
               />
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const txt = await navigator.clipboard.readText();
+                      if (txt.trim()) setPgnInput(txt);
+                    } catch {
+                      onNotify('Clipboard unavailable', 'Paste directly into the box.', 'amber');
+                    }
+                  }}
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0"
+                >
+                  Paste Clipboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sample = buildSampleGames()[0];
+                    if (sample) setPgnInput(sample.pgn);
+                  }}
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0"
+                >
+                  Try Sample Game
+                </button>
                 <button
                   type="button"
                   onClick={handleLoadPgn}
@@ -1207,14 +1233,20 @@ export const AnalysisWorkspace: React.FC<AnalysisWorkspaceProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const pgn = buildPgnFromMainline(root);
-                    const hash = pgn.trim()
-                      ? buildShareHash({ pgn })
-                      : buildShareHash({ fen: activeNode.fen });
-                    const url = `${window.location.origin}${window.location.pathname}${hash}`;
-                    navigator.clipboard?.writeText(url);
-                    onNotify('Share URL copied', 'Encoded position in URL hash.', 'emerald');
+                    const res = await createShareLink({
+                      title: 'Lucena Lab Analysis',
+                      pgnOrFen: pgn.trim() || activeNode.fen,
+                    });
+                    navigator.clipboard?.writeText(res.url);
+                    onNotify(
+                      res.mode === 'short' ? 'Short link copied' : 'Compressed URL copied',
+                      res.mode === 'short'
+                        ? 'Stored in shared edge cache.'
+                        : 'Encoded via lz-string hash (offline-safe).',
+                      'emerald'
+                    );
                   }}
                   className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap"
                 >
