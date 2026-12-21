@@ -1,6 +1,10 @@
 node_modules
 dist
 dist-ssr
+.wrangler
+.dev.vars
+.env
+.env.local
 *.local
 .DS_Store
 .vscode
