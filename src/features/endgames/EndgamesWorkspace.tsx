@@ -363,7 +363,7 @@ export const EndgamesWorkspace: React.FC<EndgamesWorkspaceProps> = ({
                     : 'Select a warmup drill to begin'}
                 </h3>
                 <p className="mt-1 text-xs font-medium text-[var(--text-secondary)]">
-                  Sharpen board intuition in 30-second monochrome bursts.
+                  Sharpen board intuition in focused 30-second bursts.
                 </p>
                 <button
                   type="button"

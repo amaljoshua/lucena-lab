@@ -701,12 +701,12 @@ export const DebriefWorkspace: React.FC<DebriefWorkspaceProps> = ({
                           orientation: prefs.boardOrientation,
                         });
                         setExportOpen(false);
-                        onNotify('Snapshot exported', 'Saved monochrome PNG to downloads.', 'emerald');
+                        onNotify('Snapshot exported', 'Saved PNG snapshot to downloads.', 'emerald');
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] whitespace-nowrap"
                     >
                       <ImageIcon className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-                      Export Monochrome PNG
+                      Export PNG Snapshot
                     </button>
                   </OriginMenu>
                 </div>

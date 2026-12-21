@@ -120,7 +120,7 @@ export const ToolsWorkspace: React.FC<ToolsWorkspaceProps> = ({
         title: snapTitle.trim() || 'Lucena Lab',
         orientation: prefs.boardOrientation,
       });
-      onNotify('Snapshot exported', 'Saved monochrome PNG.', 'emerald');
+      onNotify('Snapshot exported', 'Saved PNG snapshot.', 'emerald');
     } catch {
       onNotify('Invalid FEN', 'Check FEN before exporting.', 'crimson');
     }
@@ -289,7 +289,7 @@ export const ToolsWorkspace: React.FC<ToolsWorkspaceProps> = ({
           Snapshot &amp; Share Exporter
         </h2>
         <p className="text-xs font-medium text-[var(--text-secondary)]">
-          Export crisp monochrome PNGs or generate compressed share URLs (`#lz=...` fallback).
+          Export crisp board PNGs or generate compressed share URLs (`#lz=...` fallback).
         </p>
 
         <label className="text-[11px] font-medium text-[var(--text-secondary)]">
@@ -319,7 +319,7 @@ export const ToolsWorkspace: React.FC<ToolsWorkspaceProps> = ({
             className="btn-brass inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold whitespace-nowrap"
           >
             <ImageIcon className="h-3.5 w-3.5" />
-            Export Monochrome PNG
+            Export PNG Snapshot
           </button>
           <button
             type="button"

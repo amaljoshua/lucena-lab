@@ -571,7 +571,7 @@ export function App() {
             </button>
             <button
               type="button"
-              aria-label="Toggle monochrome theme"
+              aria-label="Toggle theme"
               onClick={handleToggleTheme}
               className="btn-tactile inline-flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)]"
             >

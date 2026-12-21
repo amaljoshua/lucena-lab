@@ -1,21 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
-  <rect width="1200" height="630" fill="#09090B"/>
-  <rect x="48" y="48" width="1104" height="534" rx="24" fill="#111113" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+  <rect width="1200" height="630" fill="#121210"/>
+  <rect x="48" y="48" width="1104" height="534" rx="28" fill="#1D1D1A" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
   <g transform="translate(740,135)">
-    <rect width="360" height="360" rx="12" fill="#161619" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
-    <rect x="0" y="0" width="90" height="90" fill="#2A2A30"/>
-    <rect x="180" y="0" width="90" height="90" fill="#2A2A30"/>
-    <rect x="90" y="90" width="90" height="90" fill="#2A2A30"/>
-    <rect x="270" y="90" width="90" height="90" fill="#2A2A30"/>
-    <rect x="0" y="180" width="90" height="90" fill="#2A2A30"/>
-    <rect x="180" y="180" width="90" height="90" fill="#2A2A30"/>
-    <rect x="90" y="270" width="90" height="90" fill="#2A2A30"/>
-    <rect x="270" y="270" width="90" height="90" fill="#2A2A30"/>
-    <rect x="90" y="180" width="90" height="90" fill="#10B981" fill-opacity="0.22"/>
-    <path d="M135 225 L225 135" stroke="#10B981" stroke-width="8" stroke-linecap="round"/>
+    <rect width="360" height="360" rx="18" fill="#10100E" stroke="rgba(229,181,77,0.4)" stroke-width="3"/>
+    <g transform="translate(12,12)">
+      <rect x="0" y="0" width="84" height="84" fill="#D8DFE6"/>
+      <rect x="84" y="0" width="84" height="84" fill="#6F859B"/>
+      <rect x="168" y="0" width="84" height="84" fill="#D8DFE6"/>
+      <rect x="252" y="0" width="84" height="84" fill="#6F859B"/>
+      <rect x="0" y="84" width="84" height="84" fill="#6F859B"/>
+      <rect x="84" y="84" width="84" height="84" fill="#D8DFE6"/>
+      <rect x="168" y="84" width="84" height="84" fill="#6F859B"/>
+      <rect x="252" y="84" width="84" height="84" fill="#D8DFE6"/>
+      <rect x="0" y="168" width="84" height="84" fill="#D8DFE6"/>
+      <rect x="84" y="168" width="84" height="84" fill="#6F859B"/>
+      <rect x="168" y="168" width="84" height="84" fill="#D8DFE6"/>
+      <rect x="252" y="168" width="84" height="84" fill="#6F859B"/>
+      <rect x="0" y="252" width="84" height="84" fill="#6F859B"/>
+      <rect x="84" y="252" width="84" height="84" fill="#D8DFE6"/>
+      <rect x="168" y="252" width="84" height="84" fill="#6F859B"/>
+      <rect x="252" y="252" width="84" height="84" fill="#D8DFE6"/>
+      <rect x="84" y="168" width="84" height="84" fill="#E5B54D" fill-opacity="0.45"/>
+      <path d="M126 210 L210 126" stroke="#E5B54D" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="210" cy="126" r="14" fill="#E5B54D"/>
+    </g>
   </g>
-  <text x="112" y="248" fill="#10B981" font-family="JetBrains Mono, monospace" font-size="22" font-weight="500" letter-spacing="2">LUCENA LAB · STUDIO</text>
-  <text x="112" y="330" fill="#F4F4F5" font-family="Inter, sans-serif" font-size="68" font-weight="600" letter-spacing="-2">Chess Analysis</text>
-  <text x="112" y="408" fill="#A1A1AA" font-family="Inter, sans-serif" font-size="68" font-weight="500" letter-spacing="-2">Without Caps.</text>
-  <text x="112" y="476" fill="#A1A1AA" font-family="Inter, sans-serif" font-size="24" font-weight="400">Client-side Stockfish · Blunder Deck · Opening Tree · Endgame Lab</text>
+  <text x="112" y="242" fill="#E5B54D" font-family="JetBrains Mono, monospace" font-size="22" font-weight="600" letter-spacing="3">LUCENA LAB</text>
+  <text x="112" y="328" fill="#F5F2EB" font-family="Inter, sans-serif" font-size="66" font-weight="800" letter-spacing="-2">Review every game</text>
+  <text x="112" y="408" fill="#E5B54D" font-family="Inter, sans-serif" font-size="66" font-weight="800" letter-spacing="-2">without limits.</text>
+  <text x="112" y="476" fill="#A8A399" font-family="Inter, sans-serif" font-size="23" font-weight="500">Debrief · Analysis · Puzzles · Openings · Endgames · Insights</text>
 </svg>

@@ -1,5 +1,5 @@
 /**
- * Bespoke monochrome Web Audio synth cues for Lucena Lab.
+ * Bespoke Web Audio synth cues for Lucena Lab.
  * Original restrained wooden/glass percussion — zero copied third-party assets.
  */
 let audioCtx: AudioContext | null = null;

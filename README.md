@@ -1,6 +1,6 @@
 # Lucena Lab
 
-A zero-cost, high-usage-proof monochrome chess hub and analysis studio powered by React, TypeScript, Vite, Tailwind CSS, Framer Motion, `chess.js`, `idb`, `lz-string`, and single-threaded Stockfish WASM running in a dedicated Web Worker.
+A zero-cost, high-usage-proof chess hub and analysis studio powered by React, TypeScript, Vite, Tailwind CSS, Framer Motion, `chess.js`, `idb`, `lz-string`, and single-threaded Stockfish WASM running in a dedicated Web Worker.
 
 > Independent open-source tool. Not affiliated with Chess.com or Lichess.
 

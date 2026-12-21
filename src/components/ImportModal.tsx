@@ -115,16 +115,16 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               </button>
             </div>
 
-            <div className="mt-3 inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5">
+            <div className="mt-3 inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1">
               {(['api', 'pgn'] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setTab(t)}
-                  className={`rounded-md px-3 py-1 text-xs font-medium transition whitespace-nowrap shrink-0 ${
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                     tab === t
-                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)]'
+                      ? 'tile-active-brass text-[var(--accent-brass)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {t === 'api' ? 'Chess.com / Lichess' : 'Paste PGN / FEN'}
@@ -140,10 +140,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                       key={p}
                       type="button"
                       onClick={() => setPlatform(p)}
-                      className={`rounded-lg border py-2 text-xs font-semibold transition whitespace-nowrap ${
+                      className={`rounded-xl border py-2.5 text-xs font-bold transition whitespace-nowrap ${
                         platform === p
-                          ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
-                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                          ? 'tile-active-brass text-[var(--accent-brass)]'
+                          : 'btn-tactile text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {p === 'lichess' ? 'Lichess' : 'Chess.com'}
@@ -155,10 +155,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Enter username…"
-                  className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-brass-border)]"
                 />
                 {status && (
-                  <p className="font-mono-num text-[11px] font-medium text-[var(--accent-emerald)]">
+                  <p className="font-mono-num text-[11px] font-medium text-[var(--accent-brass)]">
                     {status}
                   </p>
                 )}
