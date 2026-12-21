@@ -1183,7 +1183,7 @@ export const AnalysisWorkspace: React.FC<AnalysisWorkspaceProps> = ({
                   </span>
                 </div>
 
-                <div className="flex-1 overflow-y-auto px-3.5 pb-10 pt-3">
+                <div className="max-h-[300px] flex-1 overflow-y-auto overscroll-contain px-3.5 pb-10 pt-3 lg:max-h-[380px]">
                   {root.children.length > 0 ? (
                     <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5">
                       {renderBranch(root.children[0], true)}

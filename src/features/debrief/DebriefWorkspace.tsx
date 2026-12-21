@@ -73,6 +73,38 @@ interface DebriefWorkspaceProps {
   duePuzzleCount: number;
 }
 
+/**
+ * Smoothly scroll ONLY the inner Move Sheet container so the active move stays visible.
+ * Never calls Element.scrollIntoView() and never scrolls the browser window.
+ */
+function scrollChildIntoContainer(
+  container: HTMLElement | null,
+  activeEl: HTMLElement | null
+) {
+  if (!container || !activeEl) return;
+  // Only act when the container itself is actually scrollable
+  if (container.scrollHeight <= container.clientHeight + 1) return;
+
+  const cRect = container.getBoundingClientRect();
+  const eRect = activeEl.getBoundingClientRect();
+  const topPad = 10;
+  const bottomPad = 42; // clearance for the bottom eased fade overlay
+
+  if (eRect.top < cRect.top + topPad) {
+    const delta = eRect.top - (cRect.top + topPad);
+    container.scrollTo({
+      top: Math.max(0, container.scrollTop + delta),
+      behavior: 'smooth',
+    });
+  } else if (eRect.bottom > cRect.bottom - bottomPad) {
+    const delta = eRect.bottom - (cRect.bottom - bottomPad);
+    container.scrollTo({
+      top: container.scrollTop + delta,
+      behavior: 'smooth',
+    });
+  }
+}
+
 export const DebriefWorkspace: React.FC<DebriefWorkspaceProps> = ({
   games,
   activeGame,
@@ -101,6 +133,7 @@ export const DebriefWorkspace: React.FC<DebriefWorkspaceProps> = ({
   const [retryRevealed, setRetryRevealed] = useState(false);
   const [sheetTab, setSheetTab] = useState<'moves' | 'games'>('moves');
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
+  const moveListContainerRef = useRef<HTMLDivElement | null>(null);
   const engineAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -146,7 +179,7 @@ export const DebriefWorkspace: React.FC<DebriefWorkspaceProps> = ({
 
   useEffect(() => {
     if (sheetTab === 'moves') {
-      activeMoveRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      scrollChildIntoContainer(moveListContainerRef.current, activeMoveRef.current);
     }
   }, [currentPly, sheetTab]);
 
@@ -338,8 +371,8 @@ export const DebriefWorkspace: React.FC<DebriefWorkspaceProps> = ({
 
       {/* Main two-column instrument grid */}
       <div className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
-        {/* Left: Eval bar + Board + Player strips + Transport */}
-        <div className="flex min-h-0 w-full min-w-0 flex-col items-center justify-start gap-2.5">
+        {/* Left: Eval bar + Board + Player strips + Transport (sticky on laptop/desktop) */}
+        <div className="flex min-h-0 w-full min-w-0 flex-col items-center justify-start gap-2.5 lg:sticky lg:top-5 lg:self-start">
           {/* Top player strip */}
           <div className="flex w-full max-w-[660px] items-center justify-between gap-2 px-1">
             <div className="flex min-w-0 items-center gap-2">
@@ -741,8 +774,8 @@ export const DebriefWorkspace: React.FC<DebriefWorkspaceProps> = ({
             />
           )}
 
-          {/* Move Sheet / Archive card */}
-          <div className="relative flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+          {/* Move Sheet / Archive card (bounded inner scroll container) */}
+          <div className="card-sculpted relative flex h-[340px] flex-col overflow-hidden rounded-2xl lg:h-[calc(100svh-350px)] lg:min-h-[260px] lg:max-h-[480px]">
             <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3 py-2">
               <div className="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5">
                 {(['moves', 'games'] as const).map((tab) => (
@@ -775,7 +808,10 @@ export const DebriefWorkspace: React.FC<DebriefWorkspaceProps> = ({
             </div>
 
             {sheetTab === 'moves' ? (
-              <div className="relative flex-1 overflow-y-auto px-3 pb-10 pt-2">
+              <div
+                ref={moveListContainerRef}
+                className="relative flex-1 overflow-y-auto overscroll-contain px-3 pb-12 pt-2"
+              >
                 {activeMove && !hideArrowsForRetry && (
                   <div className="mb-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-[11px]">
                     <div className="flex items-center justify-between gap-2">
