@@ -1,57 +1,33 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Chess } from 'chess.js';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Activity, Cpu, Flame, RotateCcw, Sliders } from 'lucide-react';
-import type { AppPreferences, EngineLine, GamePhase, StoredGame } from '../../types/chess';
-import { ChessBoard } from '../../components/chess/ChessBoard';
-import { OdometerNumber } from '../../components/ui/Primitives';
-import { formatEval } from '../../lib/evalMath';
-import { getSharedEngine } from '../../engine/stockfishWorker';
-import { playMoveSound } from '../../lib/sound';
+import { Activity, Flame, Search, UserCheck } from 'lucide-react';
+import type { GamePhase, StoredGame } from '../../types/chess';
+import { AvatarFanOut, OdometerNumber, TextDecode } from '../../components/ui/Primitives';
+import { fetchChessComGames, fetchLichessGames } from '../../lib/publicApis';
 
-interface DiagnosticsWorkspaceProps {
+interface InsightsWorkspaceProps {
   games: StoredGame[];
-  prefs: AppPreferences;
   onNotify: (title: string, description?: string, tone?: 'neutral' | 'emerald' | 'amber' | 'crimson') => void;
 }
 
-export const DiagnosticsWorkspace: React.FC<DiagnosticsWorkspaceProps> = ({
+export const InsightsWorkspace: React.FC<InsightsWorkspaceProps> = ({
   games,
-  prefs,
   onNotify,
 }) => {
-  const [subTab, setSubTab] = useState<'diagnostics' | 'scratchpad'>('diagnostics');
-  const [scratchFen, setScratchFen] = useState(
-    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-  );
-  const [fenInput, setFenInput] = useState(scratchFen);
-  const [lines, setLines] = useState<EngineLine[]>([]);
-  const abortRef = useRef<AbortController | null>(null);
+  const [subTab, setSubTab] = useState<'overview' | 'scout'>('overview');
 
-  // Run MultiPV 3 analysis automatically when Scratchpad tab is active
-  useEffect(() => {
-    abortRef.current?.abort();
-    if (subTab !== 'scratchpad') return;
-    const ac = new AbortController();
-    abortRef.current = ac;
-    getSharedEngine()
-      .evaluatePosition({
-        fen: scratchFen,
-        depth: 15,
-        multiPv: 3,
-        signal: ac.signal,
-        onUpdate: (next) => {
-          if (!ac.signal.aborted) setLines(next);
-        },
-      })
-      .catch(() => undefined);
-    return () => ac.abort();
-  }, [subTab, scratchFen]);
+  // Opponent Scouting Sheet state
+  const [scoutUser, setScoutUser] = useState('');
+  const [scoutPlatform, setScoutPlatform] = useState<'lichess' | 'chesscom'>('lichess');
+  const [scoutBusy, setScoutBusy] = useState(false);
+  const [scoutGames, setScoutGames] = useState<StoredGame[]>([]);
 
-  // Aggregate phase accuracy & avg clock spent
   const phaseStats = useMemo(() => {
     const phases: GamePhase[] = ['opening', 'middlegame', 'endgame'];
-    const accSums: Record<GamePhase, { sum: number; n: number; timeSum: number; timeN: number; blunders: number }> = {
+    const accSums: Record<
+      GamePhase,
+      { sum: number; n: number; timeSum: number; timeN: number; blunders: number }
+    > = {
       opening: { sum: 0, n: 0, timeSum: 0, timeN: 0, blunders: 0 },
       middlegame: { sum: 0, n: 0, timeSum: 0, timeN: 0, blunders: 0 },
       endgame: { sum: 0, n: 0, timeSum: 0, timeN: 0, blunders: 0 },
@@ -78,12 +54,12 @@ export const DiagnosticsWorkspace: React.FC<DiagnosticsWorkspaceProps> = ({
       phase: ph,
       accuracy: accSums[ph].n > 0 ? accSums[ph].sum / accSums[ph].n : 0,
       avgTime: accSums[ph].timeN > 0 ? accSums[ph].timeSum / accSums[ph].timeN : 0,
+      hasClock: accSums[ph].timeN > 0,
       blunders: accSums[ph].blunders,
       moves: accSums[ph].n,
     }));
   }, [games]);
 
-  // Session & Tilt Fatigue tracker (group games within 30 minutes)
   const sessions = useMemo(() => {
     const sorted = [...games].sort((a, b) => a.timestamp - b.timestamp);
     const groups: StoredGame[][] = [];
@@ -134,23 +110,75 @@ export const DiagnosticsWorkspace: React.FC<DiagnosticsWorkspaceProps> = ({
     };
   }, [games]);
 
-  const loadFenInput = () => {
+  const runScout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scoutUser.trim()) return;
+    setScoutBusy(true);
     try {
-      const c = new Chess(fenInput.trim());
-      setScratchFen(c.fen());
-      onNotify('Position loaded', 'Running Multi-PV 3 analysis.', 'emerald');
-    } catch {
-      onNotify('Invalid FEN string', 'Check piece placement and side to move.', 'crimson');
+      const list =
+        scoutPlatform === 'lichess'
+          ? await fetchLichessGames(scoutUser, 30)
+          : await fetchChessComGames(scoutUser, 30);
+      setScoutGames(list);
+      onNotify('Scouting sheet ready', `Loaded ${list.length} games for ${scoutUser}.`, 'emerald');
+    } catch (err) {
+      onNotify(
+        'Scout failed',
+        err instanceof Error ? err.message : 'Unable to fetch games.',
+        'crimson'
+      );
+    } finally {
+      setScoutBusy(false);
     }
   };
 
+  const scoutSummary = useMemo(() => {
+    if (scoutGames.length === 0) return null;
+    const whiteOpenings = new Map<string, { games: number; wins: number }>();
+    const blackOpenings = new Map<string, { games: number; wins: number }>();
+    const byClass = new Map<string, { games: number; wins: number }>();
+    let totalMoves = 0;
+
+    for (const g of scoutGames) {
+      totalMoves += g.moves.length;
+      const color = g.userColor ?? 'w';
+      const won =
+        (g.result === '1-0' && color === 'w') || (g.result === '0-1' && color === 'b');
+      const map = color === 'w' ? whiteOpenings : blackOpenings;
+      const curr = map.get(g.openingName) ?? { games: 0, wins: 0 };
+      curr.games++;
+      if (won) curr.wins++;
+      map.set(g.openingName, curr);
+
+      const tc = g.timeClass ?? 'other';
+      const tcStat = byClass.get(tc) ?? { games: 0, wins: 0 };
+      tcStat.games++;
+      if (won) tcStat.wins++;
+      byClass.set(tc, tcStat);
+    }
+
+    const sortTop = (m: Map<string, { games: number; wins: number }>) =>
+      Array.from(m.entries())
+        .map(([name, s]) => ({ name, ...s, wr: Math.round((s.wins / s.games) * 100) }))
+        .sort((a, b) => b.games - a.games)
+        .slice(0, 4);
+
+    return {
+      topWhite: sortTop(whiteOpenings),
+      topBlack: sortTop(blackOpenings),
+      timeClasses: sortTop(byClass),
+      avgMoves: Math.round(totalMoves / scoutGames.length / 2),
+      opponents: scoutGames.map((g) => (g.userColor === 'w' ? g.black : g.white)),
+    };
+  }, [scoutGames]);
+
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="inline-flex w-fit rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-col gap-4">
+      <div className="inline-flex w-fit max-w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
         {(
           [
-            { id: 'diagnostics', label: 'Diagnostics & Tilt', icon: Activity },
-            { id: 'scratchpad', label: 'Multi-PV Scratchpad', icon: Sliders },
+            { id: 'overview', label: 'Phase & Fatigue', icon: Activity },
+            { id: 'scout', label: 'Opponent Scout', icon: UserCheck },
           ] as const
         ).map((t) => {
           const Icon = t.icon;
@@ -168,7 +196,7 @@ export const DiagnosticsWorkspace: React.FC<DiagnosticsWorkspaceProps> = ({
             >
               {active && (
                 <motion.span
-                  layoutId="diagSubTab"
+                  layoutId="insightsSubTab"
                   transition={{ type: 'spring', stiffness: 450, damping: 32 }}
                   className="absolute inset-0 rounded-md bg-[var(--bg-elevated)]"
                 />
@@ -180,21 +208,20 @@ export const DiagnosticsWorkspace: React.FC<DiagnosticsWorkspaceProps> = ({
         })}
       </div>
 
-      {subTab === 'diagnostics' ? (
+      {subTab === 'overview' ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          {/* Phase Accuracy vs Avg Clock Spent */}
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-card">
             <h3 className="text-sm font-semibold text-[var(--text-primary)]">
               Phase Accuracy &amp; Clock Habits
             </h3>
             <p className="mt-1 text-xs font-medium text-[var(--text-secondary)]">
-              Compare precision against average seconds spent per move across all analyzed games.
+              Compare precision across game phases (clock averages appear when PGNs include timestamps).
             </p>
 
             <div className="mt-5 space-y-4">
               {phaseStats.map((st) => (
                 <div key={st.phase} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                     <span className="font-semibold capitalize text-[var(--text-primary)]">
                       {st.phase}
                     </span>
@@ -205,7 +232,8 @@ export const DiagnosticsWorkspace: React.FC<DiagnosticsWorkspaceProps> = ({
                         suffix="%"
                         className="font-semibold text-[var(--text-primary)]"
                       />{' '}
-                      · {st.avgTime.toFixed(1)}s/move · {st.blunders} blunder{st.blunders === 1 ? '' : 's'}
+                      · {st.hasClock ? `${st.avgTime.toFixed(1)}s/move` : '--:--'} · {st.blunders} blunder
+                      {st.blunders === 1 ? '' : 's'}
                     </span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
@@ -229,7 +257,6 @@ export const DiagnosticsWorkspace: React.FC<DiagnosticsWorkspaceProps> = ({
             </div>
           </div>
 
-          {/* Tilt & Session Fatigue Card */}
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-card">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -286,86 +313,94 @@ export const DiagnosticsWorkspace: React.FC<DiagnosticsWorkspaceProps> = ({
           </div>
         </div>
       ) : (
-        <div className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,560px)_1fr]">
-          <ChessBoard
-            fen={scratchFen}
-            onMove={(mv) => {
-              const chess = new Chess(scratchFen);
-              try {
-                const moved = chess.move(mv);
-                if (moved) {
-                  setScratchFen(chess.fen());
-                  setFenInput(chess.fen());
-                  playMoveSound(moved.captured ? 'capture' : 'move', prefs.soundEnabled);
-                }
-              } catch {
-                // ignore
-              }
-            }}
-          />
+        <div className="flex flex-col gap-4">
+          <form
+            onSubmit={runScout}
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3"
+          >
+            <select
+              value={scoutPlatform}
+              onChange={(e) => setScoutPlatform(e.target.value as 'lichess' | 'chesscom')}
+              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-2 text-xs font-medium text-[var(--text-primary)]"
+            >
+              <option value="lichess">Lichess</option>
+              <option value="chesscom">Chess.com</option>
+            </select>
+            <input
+              type="text"
+              value={scoutUser}
+              onChange={(e) => setScoutUser(e.target.value)}
+              placeholder="Enter opponent username…"
+              className="min-w-[200px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+            <button
+              type="submit"
+              disabled={scoutBusy}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text-primary)] px-4 py-2 text-xs font-semibold text-[var(--bg-canvas)] transition hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <Search className="h-3.5 w-3.5" />
+              {scoutBusy ? 'Scouting…' : 'Generate Dossier'}
+            </button>
+          </form>
 
-          <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
-                <Cpu className="h-4 w-4 text-[var(--accent-emerald)]" />
-                Live Multi-PV 3
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-                  setScratchFen(start);
-                  setFenInput(start);
-                }}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Start Pos
-              </button>
-            </div>
-
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={fenInput}
-                onChange={(e) => setFenInput(e.target.value)}
-                className="font-mono-num min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-2 text-[11px] text-[var(--text-primary)]"
-              />
-              <button
-                type="button"
-                onClick={loadFenInput}
-                className="rounded-lg bg-[var(--text-primary)] px-3 py-2 text-xs font-semibold text-[var(--bg-canvas)] hover:opacity-90 whitespace-nowrap shrink-0"
-              >
-                Load FEN
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              {lines.map((line) => (
-                <div
-                  key={line.multipv}
-                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2.5"
-                >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono-num font-semibold text-[var(--accent-emerald)]">
-                      #{line.multipv} · {formatEval(line)}
-                    </span>
-                    <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
-                      Depth {line.depth}
-                    </span>
-                  </div>
-                  <p className="font-mono-num mt-1 text-xs text-[var(--text-secondary)]">
-                    {line.pvSan.join(' ')}
-                  </p>
+          {scoutSummary && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    <TextDecode text={`${scoutUser} · Dossier`} />
+                  </h3>
+                  <AvatarFanOut names={scoutSummary.opponents} />
                 </div>
-              ))}
-              {lines.length === 0 && (
-                <p className="py-6 text-center text-xs font-medium text-[var(--text-muted)]">
-                  Stockfish WASM initializing…
+                <p className="font-mono-num text-xs text-[var(--text-secondary)]">
+                  Sample: {scoutGames.length} games · Avg length:{' '}
+                  <OdometerNumber value={scoutSummary.avgMoves} suffix=" moves" />
                 </p>
-              )}
+                <div className="mt-3 space-y-2">
+                  <p className="text-[11px] font-semibold text-[var(--text-muted)]">
+                    Win rate by time control
+                  </p>
+                  {scoutSummary.timeClasses.map((tc) => (
+                    <div key={tc.name} className="flex items-center justify-between text-xs">
+                      <span className="capitalize text-[var(--text-primary)]">{tc.name}</span>
+                      <span className="font-mono-num text-[var(--text-secondary)]">
+                        {tc.wr}% ({tc.games}g)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+                <div>
+                  <p className="mb-1.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                    Top White Repertoire
+                  </p>
+                  {scoutSummary.topWhite.map((o) => (
+                    <div key={o.name} className="flex items-center justify-between py-1 text-xs">
+                      <span className="truncate pr-2 text-[var(--text-primary)]">{o.name}</span>
+                      <span className="font-mono-num shrink-0 text-[var(--accent-emerald)]">
+                        {o.wr}% · {o.games}g
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="border-t border-[var(--border-hairline)] pt-3">
+                  <p className="mb-1.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                    Top Black Repertoire
+                  </p>
+                  {scoutSummary.topBlack.map((o) => (
+                    <div key={o.name} className="flex items-center justify-between py-1 text-xs">
+                      <span className="truncate pr-2 text-[var(--text-primary)]">{o.name}</span>
+                      <span className="font-mono-num shrink-0 text-[var(--accent-amber)]">
+                        {o.wr}% · {o.games}g
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

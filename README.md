@@ -4,13 +4,14 @@ A zero-cost, 100% client-side monochrome chess analysis and active training stud
 
 > Independent open-source tool. Not affiliated with Chess.com or Lichess.
 
-## Modules
+## Studio Tabs
 
-1. **Analyzer:** Interactive bespoke SVG monochrome chessboard, drag-and-drop with velocity tilt, right-click arrows/highlights, vertical live eval bar, interactive evaluation curve, classified move sheet, Blunder-Retry mode, keyboard navigation (`←`, `→`, `↑`, `↓`, `Space`), and PNG / FEN / URL-hash export.
-2. **Blunder Deck:** Automated blunder extraction, SM-2 spaced repetition queue, 3D depth-stacked card carousel, Time-Pressure Replay countdown clock, and **Beat the Engine** continuation drills.
-3. **Openings Lab:** Personal Opening Tree & leak finder, Lichess Opening Explorer weighted Repertoire Sparring Bot with deviation alerts, and Opponent Scouting Sheet (Chess.com / Lichess public APIs).
-4. **Endgame Lab:** Curated theoretical positions (Lucena, Philidor, Opposition, Bishop vs Knight, Rook vs Pawns), one-click botched endgame pull from your own games, and 30-second board vision drills (Coordinates, Square Colors, Knight Distance).
-5. **Diagnostics & Scratchpad:** Phase accuracy vs. average clock habits, Tilt & Session Fatigue tracking (30-minute session grouping), and live `MultiPV 3` FEN scratchpad.
+1. **Debrief:** Post-game accuracy breakdown, vertical eval bar, evaluation curve, move sheet, archive, blunder-retry mode, and PGN/username imports. Ships with three classic historic master games (Morphy's *Opera Game*, Réti vs. Tartakower, and Anderssen's *Immortal Game*).
+2. **Analysis:** Standalone freeform analysis board starting immediately at the standard position — live Stockfish Multi-PV 1/2/3 lines, adjustable depth, branching variation tree (promote/delete sidelines), board editor, `Load FEN` / `Load PGN`, `Practice vs Engine`, `Send to Debrief`, and IndexedDB auto-persistence.
+3. **Puzzles:** SM-2 spaced-repetition turning-point queue with 3D depth-stacked cards, hints, **Beat the Engine** continuation drills, and clock-aware Time Pressure mode.
+4. **Openings:** Personal Opening Tree & leak finder, plus Lichess Opening Explorer weighted Repertoire Sparring Bot with deviation alerts.
+5. **Endgames:** Curated theoretical positions (Lucena, Philidor, Opposition, Bishop vs Knight, Rook vs Pawns), archive leak pull, and 30-second Coordinate / Square Color / Knight Distance warmup drills.
+6. **Insights:** Phase accuracy vs. clock habits, 30-minute session tilt & fatigue tracker, and Opponent Scouting dossier (Chess.com / Lichess public APIs).
 
 ## Development
 

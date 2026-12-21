@@ -365,6 +365,8 @@ export function parsePgnToGame(
       /\./g,
       '-'
     ),
+    venue: headers.Site && headers.Site !== '?' && !headers.Site.startsWith('http') ? headers.Site : undefined,
+    eventTitle: headers.Event && headers.Event !== '?' ? headers.Event : undefined,
     timestamp: parseGameTimestamp(headers),
     timeControl: headers.TimeControl,
     timeClass: classifyTimeControl(headers.TimeControl),

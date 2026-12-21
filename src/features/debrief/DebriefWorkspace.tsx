@@ -53,7 +53,7 @@ import { getSharedEngine } from '../../engine/stockfishWorker';
 import { type AnalysisProgress } from '../../engine/gameAnalyzer';
 import { playMoveSound } from '../../lib/sound';
 
-interface AnalyzerWorkspaceProps {
+interface DebriefWorkspaceProps {
   games: StoredGame[];
   activeGame: StoredGame | null;
   loading: boolean;
@@ -73,7 +73,7 @@ interface AnalyzerWorkspaceProps {
   duePuzzleCount: number;
 }
 
-export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
+export const DebriefWorkspace: React.FC<DebriefWorkspaceProps> = ({
   games,
   activeGame,
   loading,
@@ -103,7 +103,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
   const engineAbortRef = useRef<AbortController | null>(null);
 
-  // Reset ply on game switch
   useEffect(() => {
     setCurrentPly(0);
     setCustomFen(null);
@@ -111,11 +110,15 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
     setRetryRevealed(false);
   }, [activeGame?.id]);
 
-  // Derived FEN and active move
   const activeMove: AnalyzedMove | null = useMemo(() => {
     if (!activeGame || currentPly <= 0) return null;
     return activeGame.moves[currentPly - 1] ?? null;
   }, [activeGame, currentPly]);
+
+  const hasClockData = useMemo(
+    () => Boolean(activeGame?.moves.some((m) => m.clockRemaining !== undefined)),
+    [activeGame]
+  );
 
   const currentFen = useMemo(() => {
     if (customFen) return customFen;
@@ -124,7 +127,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
     return activeGame.moves[currentPly - 1]?.fenAfter ?? activeGame.startFen;
   }, [activeGame, currentPly, customFen]);
 
-  // Active move eval score (falls back to live engine line)
   const displayedEval: EvalScore | undefined = useMemo(() => {
     if (liveEngineOn && liveLines[0]) {
       return {
@@ -142,20 +144,17 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
     return { cp: 0, depth: 0 };
   }, [liveEngineOn, liveLines, activeMove, activeGame, currentPly]);
 
-  // Scroll active move row into view
   useEffect(() => {
     if (sheetTab === 'moves') {
       activeMoveRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }, [currentPly, sheetTab]);
 
-  // Reset retry feedback on ply change
   useEffect(() => {
     setRetryStatus('idle');
     setRetryRevealed(false);
   }, [currentPly]);
 
-  // Live Stockfish evaluation on demand
   useEffect(() => {
     engineAbortRef.current?.abort();
     if (!liveEngineOn) {
@@ -164,8 +163,7 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
     }
     const ac = new AbortController();
     engineAbortRef.current = ac;
-    const engine = getSharedEngine();
-    engine
+    getSharedEngine()
       .evaluatePosition({
         fen: currentFen,
         depth: 16,
@@ -180,7 +178,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
     return () => ac.abort();
   }, [liveEngineOn, currentFen]);
 
-  // Keyboard shortcuts: ← → ↑ ↓ Space
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -195,11 +192,11 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
         e.preventDefault();
         setCustomFen(null);
         setCurrentPly((p) => Math.min(activeGame.moves.length, p + 1));
-      } else if (e.key === 'ArrowUp') {
+      } else if (e.key === 'ArrowUp' || e.key === 'Home') {
         e.preventDefault();
         setCustomFen(null);
         setCurrentPly(0);
-      } else if (e.key === 'ArrowDown') {
+      } else if (e.key === 'ArrowDown' || e.key === 'End') {
         e.preventDefault();
         setCustomFen(null);
         setCurrentPly(activeGame.moves.length);
@@ -212,7 +209,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [activeGame]);
 
-  // Determine whether current move is a hidden blunder-retry challenge
   const isRetryTarget = useMemo(() => {
     if (!prefs.blunderRetryMode || !activeMove) return false;
     return (
@@ -224,7 +220,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
 
   const hideArrowsForRetry = isRetryTarget && !retryRevealed && retryStatus !== 'correct';
 
-  // Compute arrows overlay
   const arrows: BoardArrow[] = useMemo(() => {
     if (hideArrowsForRetry) return [];
     const list: BoardArrow[] = [];
@@ -242,7 +237,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
   }, [hideArrowsForRetry, prefs.showThreatArrow, activeMove, liveEngineOn, liveLines]);
 
   const handleBoardMove = (mv: { from: string; to: string; promotion?: string }) => {
-    // If in blunder-retry mode on a bad move, test against fenBefore
     if (hideArrowsForRetry && activeMove) {
       const uci = `${mv.from}${mv.to}${mv.promotion ?? ''}`;
       if (activeMove.bestMoveUci && uci === activeMove.bestMoveUci) {
@@ -258,7 +252,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
       return;
     }
 
-    // Otherwise free exploration from current board
     try {
       const chess = new Chess(currentFen);
       const played = chess.move(mv);
@@ -273,7 +266,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
     }
   };
 
-  // Group moves into pairs for crisp two-column move sheet
   const moveRows = useMemo(() => {
     if (!activeGame) return [];
     const rows: Array<{ moveNumber: number; white?: AnalyzedMove; black?: AnalyzedMove }> = [];
@@ -312,16 +304,26 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
         ? { from: activeMove.from, to: activeMove.to }
         : null;
 
+  const metaLine = [
+    activeGame?.date,
+    activeGame?.venue,
+    activeGame?.timeControl,
+    activeGame?.result,
+    blunderCount > 0 ? `${blunderCount} blunder${blunderCount === 1 ? '' : 's'}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-col gap-3">
-      {/* Compact urgent action bar */}
+      {/* Compact action banner */}
       {duePuzzleCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2">
           <p className="text-xs font-medium text-[var(--text-secondary)]">
             <span className="font-semibold text-[var(--text-primary)]">
-              Fix {duePuzzleCount} missed win{duePuzzleCount === 1 ? '' : 's'}
+              Drill {duePuzzleCount} turning-point puzzle{duePuzzleCount === 1 ? '' : 's'}
             </span>{' '}
-            queued from your recent sessions.
+            ready in your queue.
           </p>
           <button
             type="button"
@@ -329,7 +331,7 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
             className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-emerald-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-emerald)] transition hover:opacity-85 whitespace-nowrap shrink-0"
           >
             <Sparkles className="h-3 w-3" />
-            Drill Now
+            Open Puzzles
           </button>
         </div>
       )}
@@ -379,11 +381,11 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
                   />
                 </span>
               )}
-              {activeMove && (
+              {hasClockData && (
                 <span className="font-mono-num text-[11px] font-medium text-[var(--text-secondary)]">
                   {formatClock(
-                    activeMove.color ===
-                      (prefs.boardOrientation === 'w' ? 'b' : 'w')
+                    activeMove &&
+                      activeMove.color === (prefs.boardOrientation === 'w' ? 'b' : 'w')
                       ? activeMove.clockRemaining
                       : undefined
                   )}
@@ -582,9 +584,8 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* Right: Metadata, Morphing Analyze CTA, Eval Graph, Move Sheet / Archive */}
+        {/* Right: Metadata, Morphing Debrief CTA, Eval Curve, Move Sheet / Archive */}
         <div className="flex min-h-0 w-full min-w-0 flex-col gap-3">
-          {/* Active Game header card */}
           <div className="w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 shadow-card">
             <div className="flex w-full min-w-0 items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
@@ -595,14 +596,11 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
                 </p>
                 <h2 className="mt-0.5 truncate text-sm font-semibold text-[var(--text-primary)]">
                   {activeGame
-                    ? `${activeGame.white} vs ${activeGame.black}`
+                    ? `${activeGame.white} vs. ${activeGame.black}`
                     : 'No game loaded'}
                 </h2>
                 <p className="mt-0.5 font-mono-num text-[11px] font-medium text-[var(--text-muted)]">
-                  {activeGame?.date ?? ''}
-                  {activeGame?.timeControl ? ` · ${activeGame.timeControl}` : ''}
-                  {activeGame?.result ? ` · ${activeGame.result}` : ''}
-                  {blunderCount > 0 ? ` · ${blunderCount} blunders` : ''}
+                  {metaLine}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
@@ -655,7 +653,7 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
                         exportBoardSnapshotPng({
                           fen: boardFen,
                           title: activeGame
-                            ? `${activeGame.white} vs ${activeGame.black}`
+                            ? `${activeGame.white} vs. ${activeGame.black}`
                             : 'Lucena Lab',
                           subtitle: `${activeGame?.eco ?? ''} · ${activeGame?.openingName ?? ''}`,
                           evalLabel: formatEval(displayedEval),
@@ -678,7 +676,7 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
               <MorphProgressButton
                 busy={analyzing}
                 progressPercent={analysisProgress?.percent ?? 0}
-                label={activeGame?.analyzed ? 'Re-Analyze Depth' : 'Analyze Position'}
+                label={activeGame?.analyzed ? 'Re-Run Debrief' : 'Run Engine Debrief'}
                 busyLabel={
                   analysisProgress
                     ? `D${analysisProgress.depth}/${analysisProgress.targetDepth} · ${analysisProgress.percent}%`
@@ -698,7 +696,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
               </button>
             </div>
 
-            {/* Live Multi-PV strip when engine is active */}
             <AnimatePresence>
               {liveEngineOn && liveLines.length > 0 && (
                 <motion.div
@@ -708,10 +705,7 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
                   className="mt-2.5 space-y-1 overflow-hidden border-t border-[var(--border-hairline)] pt-2"
                 >
                   {liveLines.slice(0, 2).map((line) => (
-                    <div
-                      key={line.multipv}
-                      className="flex items-center gap-2 text-[11px]"
-                    >
+                    <div key={line.multipv} className="flex items-center gap-2 text-[11px]">
                       <span className="font-mono-num w-11 shrink-0 font-semibold text-[var(--accent-emerald)]">
                         {formatEval(line)}
                       </span>
@@ -728,7 +722,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
             </AnimatePresence>
           </div>
 
-          {/* Interactive Eval Graph */}
           {activeGame && activeGame.moves.length > 0 && (
             <EvalGraph
               moves={activeGame.moves}
@@ -740,7 +733,7 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
             />
           )}
 
-          {/* Move Sheet / Game Archive card */}
+          {/* Move Sheet / Archive card */}
           <div className="relative flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
             <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3 py-2">
               <div className="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5">
@@ -757,7 +750,7 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
                   >
                     {sheetTab === tab && (
                       <motion.span
-                        layoutId="analyzerSheetTab"
+                        layoutId="debriefSheetTab"
                         transition={{ type: 'spring', stiffness: 450, damping: 32 }}
                         className="absolute inset-0 rounded-md bg-[var(--bg-elevated)]"
                       />
@@ -775,17 +768,15 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
 
             {sheetTab === 'moves' ? (
               <div className="relative flex-1 overflow-y-auto px-3 pb-10 pt-2">
-                {/* Inline coaching insight for active move */}
                 {activeMove && !hideArrowsForRetry && (
                   <div className="mb-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-[11px]">
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className="font-semibold"
                         style={{
-                          color:
-                            activeMove.classification
-                              ? CLASSIFICATION_META[activeMove.classification].colorVar
-                              : 'var(--text-primary)',
+                          color: activeMove.classification
+                            ? CLASSIFICATION_META[activeMove.classification].colorVar
+                            : 'var(--text-primary)',
                         }}
                       >
                         {activeMove.classification
@@ -922,7 +913,7 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
                       >
                         <div className="min-w-0">
                           <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                            {g.white} vs {g.black}
+                            {g.white} vs. {g.black}
                           </p>
                           <p className="font-mono-num truncate text-[10px] font-medium text-[var(--text-muted)]">
                             {g.eco} · {g.openingName}
@@ -932,11 +923,9 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
                           <span className="font-mono-num text-[11px] font-semibold text-[var(--text-primary)]">
                             {g.result}
                           </span>
-                          {g.timeClass && (
-                            <span className="text-[10px] font-medium capitalize text-[var(--text-muted)]">
-                              {g.timeClass}
-                            </span>
-                          )}
+                          <span className="font-mono-num text-[10px] font-medium text-[var(--text-muted)]">
+                            {g.date}{g.venue ? ` · ${g.venue}` : ''}
+                          </span>
                         </div>
                       </button>
                     </SwipeRow>
@@ -945,7 +934,6 @@ export const AnalyzerWorkspace: React.FC<AnalyzerWorkspaceProps> = ({
               </div>
             )}
 
-            {/* Eased multi-stop bottom fade */}
             <div className="fade-bottom-surface pointer-events-none absolute inset-x-0 bottom-0 h-10" />
           </div>
         </div>

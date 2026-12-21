@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
+  Compass,
   GitBranch,
   Layers,
   Moon,
@@ -24,9 +25,8 @@ import {
   clearAllPuzzles,
   deleteGame,
   deletePuzzle,
-  loadAllGames,
-  loadAllPuzzles,
   loadPreferences,
+  migrateLegacySeeds,
   saveGame,
   saveGamesBatch,
   savePreferences,
@@ -39,27 +39,28 @@ import { getSharedEngine } from './engine/stockfishWorker';
 import { createGameFromFen, parsePgnToGame, readShareHash } from './lib/pgnParser';
 import { ToastStack, triggerThemeWipe } from './components/ui/Primitives';
 import { ImportModal } from './components/ImportModal';
-import { AnalyzerWorkspace } from './features/analyzer/AnalyzerWorkspace';
-import { BlunderDeckWorkspace } from './features/puzzles/BlunderDeckWorkspace';
+import { DebriefWorkspace } from './features/debrief/DebriefWorkspace';
+import { AnalysisWorkspace } from './features/analysis/AnalysisWorkspace';
+import { PuzzlesWorkspace } from './features/puzzles/PuzzlesWorkspace';
 import { OpeningsWorkspace } from './features/openings/OpeningsWorkspace';
 import { EndgamesWorkspace } from './features/endgames/EndgamesWorkspace';
-import { DiagnosticsWorkspace } from './features/diagnostics/DiagnosticsWorkspace';
+import { InsightsWorkspace } from './features/insights/InsightsWorkspace';
 
 const NAV_ITEMS: Array<{
   id: WorkspaceMode;
   label: string;
-  shortLabel: string;
   icon: React.FC<{ className?: string }>;
 }> = [
-  { id: 'analyzer', label: 'Analyzer', shortLabel: 'Analyze', icon: Layers },
-  { id: 'puzzles', label: 'Blunder Deck', shortLabel: 'Puzzles', icon: Sparkles },
-  { id: 'openings', label: 'Openings', shortLabel: 'Openings', icon: GitBranch },
-  { id: 'endgames', label: 'Endgame Lab', shortLabel: 'Endgame', icon: Swords },
-  { id: 'diagnostics', label: 'Diagnostics', shortLabel: 'Stats', icon: Activity },
+  { id: 'debrief', label: 'Debrief', icon: Layers },
+  { id: 'analysis', label: 'Analysis', icon: Compass },
+  { id: 'puzzles', label: 'Puzzles', icon: Sparkles },
+  { id: 'openings', label: 'Openings', icon: GitBranch },
+  { id: 'endgames', label: 'Endgames', icon: Swords },
+  { id: 'insights', label: 'Insights', icon: Activity },
 ];
 
 export function App() {
-  const [mode, setMode] = useState<WorkspaceMode>('analyzer');
+  const [mode, setMode] = useState<WorkspaceMode>('debrief');
   const [loading, setLoading] = useState(true);
   const [prefs, setPrefs] = useState<AppPreferences>(DEFAULT_PREFERENCES);
   const [games, setGames] = useState<StoredGame[]>([]);
@@ -70,10 +71,11 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Full game analysis state
+  // Full game debrief analysis state
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState<AnalysisProgress | null>(null);
   const analysisAbortRef = useRef<AbortController | null>(null);
+  const autoAnalyzedIdsRef = useRef<Set<string>>(new Set());
 
   const notify = useCallback(
     (
@@ -90,7 +92,7 @@ export function App() {
     []
   );
 
-  // Hydrate IndexedDB + seed realistic starter data on first visit + read #fen/#pgn hash
+  // Hydrate IndexedDB + run one-time migration replacing legacy placeholder games
   useEffect(() => {
     (async () => {
       try {
@@ -98,19 +100,14 @@ export function App() {
         setPrefs(storedPrefs);
         document.documentElement.setAttribute('data-theme', storedPrefs.theme);
 
-        let loadedGames = await loadAllGames();
-        if (loadedGames.length === 0) {
-          loadedGames = buildSampleGames();
-          await saveGamesBatch(loadedGames);
-        }
+        const freshGames = buildSampleGames();
+        const freshPuzzles = buildStarterPuzzles();
+        let { games: loadedGames, puzzles: loadedPuzzles } = await migrateLegacySeeds(
+          freshGames,
+          freshPuzzles
+        );
 
-        let loadedPuzzles = await loadAllPuzzles();
-        if (loadedPuzzles.length === 0) {
-          loadedPuzzles = buildStarterPuzzles();
-          await savePuzzlesBatch(loadedPuzzles);
-        }
-
-        // Check URL hash (#fen=... or #pgn=...)
+        // Read URL hash (#fen=... or #pgn=...)
         const hashPayload = readShareHash();
         if (hashPayload?.pgn) {
           try {
@@ -126,7 +123,7 @@ export function App() {
             const parsed = createGameFromFen(hashPayload.fen, 'Shared Position');
             loadedGames = [parsed, ...loadedGames];
             await saveGame(parsed);
-            notify('Loaded shared FEN', 'Ready in studio.', 'emerald');
+            notify('Loaded shared FEN', 'Ready in Debrief.', 'emerald');
           } catch {
             // ignore bad hash
           }
@@ -173,62 +170,84 @@ export function App() {
     });
     if (incoming[0]) {
       setActiveGameId(incoming[0].id);
-      setMode('analyzer');
+      setMode('debrief');
     }
   };
 
-  const handleAnalyzeActive = async () => {
-    if (!activeGame || analyzing) return;
-    analysisAbortRef.current?.abort();
-    const ac = new AbortController();
-    analysisAbortRef.current = ac;
-    setAnalyzing(true);
-    setAnalysisProgress({
-      currentPly: 0,
-      totalPlies: activeGame.moves.length,
-      percent: 2,
-      depth: 0,
-      targetDepth: prefs.analysisDepth,
-      status: 'Booting Stockfish WASM…',
-    });
-
-    try {
-      const result = await analyzeFullGame({
-        game: activeGame,
-        targetDepth: prefs.analysisDepth,
-        engine: getSharedEngine(),
-        signal: ac.signal,
-        onProgress: (p) => setAnalysisProgress(p),
+  const runDebriefAnalysis = useCallback(
+    async (game: StoredGame, silent = false) => {
+      if (analyzing) return;
+      analysisAbortRef.current?.abort();
+      const ac = new AbortController();
+      analysisAbortRef.current = ac;
+      setAnalyzing(true);
+      setAnalysisProgress({
+        currentPly: 0,
+        totalPlies: game.moves.length,
+        percent: 2,
+        depth: 0,
+        targetDepth: silent ? 10 : prefs.analysisDepth,
+        status: 'Booting Stockfish WASM…',
       });
 
-      await saveGame(result.game);
-      setGames((prev) =>
-        prev.map((g) => (g.id === result.game.id ? result.game : g))
-      );
-
-      if (result.puzzles.length > 0) {
-        await savePuzzlesBatch(result.puzzles);
-        setPuzzles((prev) => {
-          const map = new Map(prev.map((p) => [p.id, p]));
-          for (const pz of result.puzzles) map.set(pz.id, pz);
-          return Array.from(map.values()).sort((a, b) => a.dueDate - b.dueDate);
+      try {
+        const result = await analyzeFullGame({
+          game,
+          targetDepth: silent ? 10 : prefs.analysisDepth,
+          engine: getSharedEngine(),
+          signal: ac.signal,
+          onProgress: (p) => setAnalysisProgress(p),
         });
-        notify(
-          'Analysis complete',
-          `${result.puzzles.length} blunder puzzle${result.puzzles.length === 1 ? '' : 's'} added to deck.`,
-          'emerald'
+
+        await saveGame(result.game);
+        setGames((prev) =>
+          prev.map((g) => (g.id === result.game.id ? result.game : g))
         );
-      } else {
-        notify('Analysis complete', 'Clean game — zero major blunders found.', 'emerald');
+
+        // Only auto-append puzzles when user ran explicit debrief on non-seeded games
+        if (!silent && game.source !== 'sample' && result.puzzles.length > 0) {
+          await savePuzzlesBatch(result.puzzles);
+          setPuzzles((prev) => {
+            const map = new Map(prev.map((p) => [p.id, p]));
+            for (const pz of result.puzzles) map.set(pz.id, pz);
+            return Array.from(map.values()).sort((a, b) => a.dueDate - b.dueDate);
+          });
+          notify(
+            'Debrief complete',
+            `${result.puzzles.length} puzzle${result.puzzles.length === 1 ? '' : 's'} added to queue.`,
+            'emerald'
+          );
+        } else if (!silent) {
+          notify('Debrief complete', 'Evaluation curve and move classifications updated.', 'emerald');
+        }
+      } catch (err) {
+        if ((err as { name?: string })?.name !== 'AbortError' && !silent) {
+          notify(
+            'Engine error',
+            err instanceof Error ? err.message : 'Unable to complete debrief.',
+            'crimson'
+          );
+        }
+      } finally {
+        setAnalyzing(false);
+        setAnalysisProgress(null);
       }
-    } catch (err) {
-      if ((err as { name?: string })?.name !== 'AbortError') {
-        notify('Engine error', err instanceof Error ? err.message : 'Unable to complete analysis.', 'crimson');
-      }
-    } finally {
-      setAnalyzing(false);
-      setAnalysisProgress(null);
-    }
+    },
+    [analyzing, prefs.analysisDepth, notify]
+  );
+
+  // Smoothly auto-populate Stockfish eval curve on first view of an unanalyzed historic game in Debrief
+  useEffect(() => {
+    if (loading || mode !== 'debrief' || analyzing || !activeGame) return;
+    if (activeGame.analyzed || activeGame.moves.length === 0) return;
+    if (autoAnalyzedIdsRef.current.has(activeGame.id)) return;
+    autoAnalyzedIdsRef.current.add(activeGame.id);
+    runDebriefAnalysis(activeGame, true);
+  }, [loading, mode, analyzing, activeGame, runDebriefAnalysis]);
+
+  const handleAnalyzeActive = () => {
+    if (!activeGame) return;
+    runDebriefAnalysis(activeGame, false);
   };
 
   const handleCancelAnalysis = () => {
@@ -236,7 +255,15 @@ export function App() {
     getSharedEngine().stop();
     setAnalyzing(false);
     setAnalysisProgress(null);
-    notify('Analysis cancelled', 'Stopped Stockfish search.', 'neutral');
+    notify('Debrief cancelled', 'Stopped Stockfish search.', 'neutral');
+  };
+
+  const handleSendToDebrief = async (game: StoredGame) => {
+    await saveGame(game);
+    setGames((prev) => [game, ...prev]);
+    setActiveGameId(game.id);
+    setMode('debrief');
+    notify('Sent to Debrief', 'Ready for full accuracy evaluation.', 'emerald');
   };
 
   const handleDeleteGame = async (id: string) => {
@@ -287,10 +314,9 @@ export function App() {
     const fresh = buildStarterPuzzles();
     await savePuzzlesBatch(fresh);
     setPuzzles(fresh);
-    notify('Blunder deck reset', 'Restored starter spaced-repetition queue.', 'amber');
+    notify('Queue reset', 'Restored classic master game puzzles.', 'amber');
   };
 
-  // Filtered quick search results
   const searchMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
@@ -311,7 +337,7 @@ export function App() {
       <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
           {/* Brand mark */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex shrink-0 items-center gap-2.5">
             <img
               src="/favicon.svg"
               alt="Lucena Lab"
@@ -327,7 +353,7 @@ export function App() {
             </div>
           </div>
 
-          {/* Gliding top pill navigation */}
+          {/* 6 single-word monochrome tabs with gliding pill */}
           <nav
             aria-label="Workspace modes"
             className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -339,6 +365,7 @@ export function App() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setMode(item.id)}
                   className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition whitespace-nowrap shrink-0 sm:px-3 ${
                     active
@@ -354,15 +381,14 @@ export function App() {
                     />
                   )}
                   <Icon className="relative z-10 h-3.5 w-3.5" />
-                  <span className="relative z-10 hidden md:inline">{item.label}</span>
-                  <span className="relative z-10 md:hidden">{item.shortLabel}</span>
+                  <span className="relative z-10">{item.label}</span>
                 </button>
               );
             })}
           </nav>
 
           {/* Right tools: Search Expand + Theme Circular Wipe */}
-          <div className="relative flex items-center gap-1.5 shrink-0">
+          <div className="relative flex shrink-0 items-center gap-1.5">
             <motion.div
               animate={{ width: searchOpen ? 210 : 34 }}
               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
@@ -391,7 +417,6 @@ export function App() {
               )}
             </motion.div>
 
-            {/* Quick search results dropdown */}
             <AnimatePresence>
               {searchOpen && searchMatches.length > 0 && (
                 <motion.div
@@ -406,14 +431,14 @@ export function App() {
                       type="button"
                       onMouseDown={() => {
                         setActiveGameId(g.id);
-                        setMode('analyzer');
+                        setMode('debrief');
                         setSearchQuery('');
                         setSearchOpen(false);
                       }}
                       className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-[var(--bg-hover)]"
                     >
                       <span className="truncate font-medium text-[var(--text-primary)]">
-                        {g.white} vs {g.black}
+                        {g.white} vs. {g.black}
                       </span>
                       <span className="font-mono-num shrink-0 text-[10px] text-[var(--text-muted)]">
                         {g.eco}
@@ -452,8 +477,8 @@ export function App() {
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="flex min-h-0 w-full min-w-0 flex-1 flex-col"
           >
-            {mode === 'analyzer' && (
-              <AnalyzerWorkspace
+            {mode === 'debrief' && (
+              <DebriefWorkspace
                 games={games}
                 activeGame={activeGame}
                 loading={loading}
@@ -474,8 +499,16 @@ export function App() {
               />
             )}
 
+            {mode === 'analysis' && (
+              <AnalysisWorkspace
+                prefs={prefs}
+                onSendToDebrief={handleSendToDebrief}
+                onNotify={notify}
+              />
+            )}
+
             {mode === 'puzzles' && (
-              <BlunderDeckWorkspace
+              <PuzzlesWorkspace
                 puzzles={puzzles}
                 prefs={prefs}
                 onRatePuzzle={handleRatePuzzle}
@@ -501,12 +534,8 @@ export function App() {
               />
             )}
 
-            {mode === 'diagnostics' && (
-              <DiagnosticsWorkspace
-                games={games}
-                prefs={prefs}
-                onNotify={notify}
-              />
+            {mode === 'insights' && (
+              <InsightsWorkspace games={games} onNotify={notify} />
             )}
           </motion.div>
         </AnimatePresence>

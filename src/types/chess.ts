@@ -1,11 +1,12 @@
 export type ThemeId = 'obsidian' | 'graphite';
 
 export type WorkspaceMode =
-  | 'analyzer'
+  | 'debrief'
+  | 'analysis'
   | 'puzzles'
   | 'openings'
   | 'endgames'
-  | 'diagnostics';
+  | 'insights';
 
 export type MoveClassification =
   | 'brilliant'
@@ -94,7 +95,9 @@ export interface StoredGame {
   whiteRating?: number;
   blackRating?: number;
   result: '1-0' | '0-1' | '1/2-1/2' | '*';
-  date: string; // ISO string or YYYY.MM.DD
+  date: string; // ISO string, YYYY.MM.DD, or historic year (e.g. "1858")
+  venue?: string;
+  eventTitle?: string;
   timestamp: number; // epoch ms
   timeControl?: string;
   timeClass?: 'bullet' | 'blitz' | 'rapid' | 'classical' | 'daily';
@@ -133,6 +136,10 @@ export interface BlunderPuzzle {
   clockRemaining?: number;
   classification: MoveClassification;
   openingName: string;
+  hint?: string;
+  badgeLabel?: string;
+  mateIn?: number;
+  venue?: string;
   // SM-2 spaced repetition state
   reps: number;
   intervalDays: number;

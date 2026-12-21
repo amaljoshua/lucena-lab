@@ -6,6 +6,30 @@ import type {
   StoredGame,
 } from '../types/chess';
 
+export interface AnalysisTreeNode {
+  id: string;
+  parentId: string | null;
+  ply: number;
+  san: string;
+  uci: string;
+  from: string;
+  to: string;
+  promotion?: string;
+  fen: string;
+  children: AnalysisTreeNode[];
+}
+
+export interface SavedAnalysisState {
+  startFen: string;
+  root: AnalysisTreeNode;
+  activeNodeId: string;
+  multiPv: 1 | 2 | 3;
+  depth: number;
+  engineOn: boolean;
+  showArrows: boolean;
+  orientation: 'w' | 'b';
+}
+
 interface LucenaDB extends DBSchema {
   games: {
     key: string;
@@ -28,7 +52,16 @@ interface LucenaDB extends DBSchema {
 }
 
 const DB_NAME = 'lucena-lab-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+
+/** Bump whenever seeded master games / puzzles change so caches migrate automatically. */
+export const SEED_VERSION = 2;
+
+const LEGACY_GAME_IDS = new Set([
+  'sample-caro-kann',
+  'sample-sicilian-tilt',
+  'sample-london-draw',
+]);
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
   theme: 'obsidian',
@@ -66,6 +99,86 @@ function getDb(): Promise<IDBPDatabase<LucenaDB>> {
     });
   }
   return dbPromise;
+}
+
+export async function getSeedVersion(): Promise<number> {
+  try {
+    const db = await getDb();
+    const v = await db.get('meta', 'seedVersion');
+    return typeof v === 'number' ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function setSeedVersion(version: number): Promise<void> {
+  const db = await getDb();
+  await db.put('meta', version, 'seedVersion');
+}
+
+/**
+ * One-time migration replacing legacy placeholder sample games/puzzles
+ * with historic master games while keeping any user-imported games intact.
+ */
+export async function migrateLegacySeeds(
+  newGames: StoredGame[],
+  newPuzzles: BlunderPuzzle[]
+): Promise<{ games: StoredGame[]; puzzles: BlunderPuzzle[] }> {
+  const db = await getDb();
+  const currentVersion = await getSeedVersion();
+  const existingGames = await db.getAll('games');
+  const existingPuzzles = await db.getAll('puzzles');
+
+  const hasLegacyGames = existingGames.some(
+    (g) => LEGACY_GAME_IDS.has(g.id) || /lindqvist|reyes|takahashi/i.test(`${g.white} ${g.black}`)
+  );
+  const hasLegacyPuzzles = existingPuzzles.some(
+    (p) =>
+      p.id.startsWith('starter-pz-') ||
+      LEGACY_GAME_IDS.has(p.gameId) ||
+      /lindqvist|reyes|back-rank motif|you vs|vs you/i.test(`${p.gameLabel} ${p.openingName}`)
+  );
+
+  if (currentVersion >= SEED_VERSION && !hasLegacyGames && !hasLegacyPuzzles && existingGames.length > 0) {
+    return {
+      games: existingGames.sort((a, b) => b.timestamp - a.timestamp),
+      puzzles: existingPuzzles.sort((a, b) => a.dueDate - b.dueDate),
+    };
+  }
+
+  // Keep non-legacy user-imported games & puzzles
+  const keptGames = existingGames.filter(
+    (g) => !LEGACY_GAME_IDS.has(g.id) && !/lindqvist|reyes|takahashi/i.test(`${g.white} ${g.black}`)
+  );
+  const keptPuzzles = existingPuzzles.filter(
+    (p) =>
+      !p.id.startsWith('starter-pz-') &&
+      !LEGACY_GAME_IDS.has(p.gameId) &&
+      !/lindqvist|reyes|back-rank motif|you vs|vs you/i.test(`${p.gameLabel} ${p.openingName}`)
+  );
+
+  const txGames = db.transaction('games', 'readwrite');
+  await txGames.store.clear();
+  const mergedGames = [...newGames, ...keptGames];
+  for (const g of mergedGames) {
+    await txGames.store.put(g);
+  }
+  await txGames.done;
+
+  const txPuzzles = db.transaction('puzzles', 'readwrite');
+  await txPuzzles.store.clear();
+  const mergedPuzzles = [...newPuzzles, ...keptPuzzles];
+  for (const p of mergedPuzzles) {
+    await txPuzzles.store.put(p);
+  }
+  await txPuzzles.done;
+
+  await setSeedVersion(SEED_VERSION);
+
+  return {
+    games: mergedGames.sort((a, b) => b.timestamp - a.timestamp),
+    puzzles: mergedPuzzles.sort((a, b) => a.dueDate - b.dueDate),
+  };
 }
 
 export async function loadAllGames(): Promise<StoredGame[]> {
@@ -156,6 +269,25 @@ export async function loadPreferences(): Promise<AppPreferences> {
 export async function savePreferences(prefs: AppPreferences): Promise<void> {
   const db = await getDb();
   await db.put('meta', prefs, 'preferences');
+}
+
+export async function loadAnalysisState(): Promise<SavedAnalysisState | null> {
+  try {
+    const db = await getDb();
+    const raw = (await db.get('meta', 'analysisState')) as SavedAnalysisState | undefined;
+    return raw ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveAnalysisState(state: SavedAnalysisState): Promise<void> {
+  try {
+    const db = await getDb();
+    await db.put('meta', state, 'analysisState');
+  } catch {
+    // ignore storage quota errors
+  }
 }
 
 /**

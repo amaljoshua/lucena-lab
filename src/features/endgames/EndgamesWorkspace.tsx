@@ -94,20 +94,20 @@ export const EndgamesWorkspace: React.FC<EndgamesWorkspaceProps> = ({
       if (endgameMove) {
         selectScenario({
           id: `user-eg-${g.id}`,
-          title: `Your Game · ${g.white} vs ${g.black}`,
+          title: `${g.white} vs. ${g.black}`,
           category: 'User Game',
           difficulty: 'Sharp',
           fen: endgameMove.fenBefore,
           playerColor: endgameMove.color,
           goal: 'win',
-          hint: `At move ${endgameMove.moveNumber}, you played ${endgameMove.san}. Find a cleaner conversion against Stockfish.`,
+          hint: `At move ${endgameMove.moveNumber}, ${endgameMove.san} slipped. Find a cleaner conversion against Stockfish.`,
           sourceGameId: g.id,
         });
         onNotify('Endgame loaded', `Pulled move ${endgameMove.moveNumber} from ${g.openingName}.`, 'emerald');
         return;
       }
     }
-    onNotify('No botched endgames yet', 'Analyze a few games first to surface real leaks.', 'amber');
+    onNotify('No endgame slips yet', 'Run a Debrief on a few games first to surface real leaks.', 'amber');
   };
 
   const handleSparMove = async (mv: { from: string; to: string; promotion?: string }) => {
@@ -239,7 +239,7 @@ export const EndgamesWorkspace: React.FC<EndgamesWorkspaceProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-emerald)] hover:opacity-90 whitespace-nowrap shrink-0"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            Drill 1 Endgame Leak From My Games
+            Drill Endgame Leak From Archive
           </button>
         )}
       </div>

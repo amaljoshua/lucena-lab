@@ -288,7 +288,7 @@ export const OpeningsWorkspace: React.FC<OpeningsWorkspaceProps> = ({
             [
               { id: 'tree', label: 'Opening Tree', short: 'Tree', icon: GitBranch },
               { id: 'spar', label: 'Repertoire Spar', short: 'Spar', icon: Swords },
-              { id: 'scout', label: 'Opponent Scout', short: 'Scout', icon: UserCheck },
+              { id: 'scout', label: 'Quick Scout', short: 'Scout', icon: UserCheck },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
