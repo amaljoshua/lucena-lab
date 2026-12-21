@@ -1,0 +1,179 @@
+@import 'tailwindcss';
+@import './styles/themes.css';
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100svh;
+    width: 100%;
+    overflow-x: hidden;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family:
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: 2px;
+  }
+
+  /* Custom restrained scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+  }
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+.tabular-num {
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+.shadow-card {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 10px 30px -12px rgba(var(--shadow-tint), 0.72),
+    0 2px 8px -2px rgba(var(--shadow-tint), 0.55);
+}
+
+.shadow-piece-lifted {
+  filter: drop-shadow(0 12px 18px rgba(var(--shadow-tint), 0.85))
+    drop-shadow(0 2px 4px rgba(var(--shadow-tint), 0.65));
+}
+
+.shadow-emerald {
+  box-shadow: 0 8px 24px -10px rgba(var(--glow-accent), 0.45);
+}
+
+.shadow-crimson {
+  box-shadow: 0 8px 24px -10px rgba(244, 63, 94, 0.45);
+}
+
+.shadow-amber {
+  box-shadow: 0 8px 24px -10px rgba(245, 158, 11, 0.45);
+}
+
+/* Eased multi-stop fade at bottom of scrollable lists */
+.fade-bottom-surface {
+  background: linear-gradient(
+    to bottom,
+    var(--fade-surface-0) 0%,
+    var(--fade-surface-1) 38%,
+    var(--fade-surface-2) 72%,
+    var(--fade-surface-3) 100%
+  );
+}
+
+.fade-bottom-elevated {
+  background: linear-gradient(
+    to bottom,
+    var(--fade-elevated-0) 0%,
+    rgba(var(--shadow-tint), 0.4) 55%,
+    var(--fade-elevated-3) 100%
+  );
+}
+
+.hang-quote {
+  hanging-punctuation: first;
+  text-indent: -0.45em;
+  padding-left: 0.45em;
+}
+
+.label-crisp {
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* Smooth GPU-composited skeleton shimmer */
+@keyframes shimmerSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--skeleton-base);
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--skeleton-sheen) 50%,
+    transparent 100%
+  );
+  animation: shimmerSlide 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Circular theme wipe via View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

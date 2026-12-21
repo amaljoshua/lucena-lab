@@ -1,0 +1,106 @@
+/* Lucena Lab — Dual Dark Monochrome Design Tokens */
+
+:root,
+[data-theme='obsidian'] {
+  --bg-canvas: #09090b;
+  --bg-surface: #111113;
+  --bg-elevated: #18181b;
+  --bg-hover: #202024;
+  --bg-active: #27272c;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
+  --board-dark: #161619;
+  --board-light: #2a2a30;
+  --board-frame: #0e0e11;
+  --board-coord: #71717a;
+
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  --piece-white-fill: #f4f4f5;
+  --piece-white-stroke: #18181b;
+  --piece-white-detail: #27272a;
+  --piece-black-fill: #1c1c21;
+  --piece-black-stroke: #a1a1aa;
+  --piece-black-detail: #71717a;
+
+  --shadow-tint: 9, 9, 11;
+  --glow-accent: 16, 185, 129;
+
+  --accent-emerald: #10b981;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.14);
+  --accent-amber: #f59e0b;
+  --accent-amber-soft: rgba(245, 158, 11, 0.14);
+  --accent-crimson: #f43f5e;
+  --accent-crimson-soft: rgba(244, 63, 94, 0.14);
+
+  --eval-white: #e4e4e7;
+  --eval-black: #18181b;
+
+  --fade-surface-0: rgba(17, 17, 19, 0);
+  --fade-surface-1: rgba(17, 17, 19, 0.35);
+  --fade-surface-2: rgba(17, 17, 19, 0.78);
+  --fade-surface-3: rgba(17, 17, 19, 1);
+
+  --fade-elevated-0: rgba(24, 24, 27, 0);
+  --fade-elevated-3: rgba(24, 24, 27, 1);
+
+  --skeleton-base: rgba(255, 255, 255, 0.04);
+  --skeleton-sheen: rgba(255, 255, 255, 0.09);
+
+  color-scheme: dark;
+}
+
+[data-theme='graphite'] {
+  --bg-canvas: #121316;
+  --bg-surface: #1a1c21;
+  --bg-elevated: #22252c;
+  --bg-hover: #2a2e37;
+  --bg-active: #323742;
+  --border-hairline: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.17);
+
+  --board-dark: #1f2228;
+  --board-light: #343942;
+  --board-frame: #16181c;
+  --board-coord: #64748b;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --piece-white-fill: #f1f5f9;
+  --piece-white-stroke: #1e293b;
+  --piece-white-detail: #334155;
+  --piece-black-fill: #1c2026;
+  --piece-black-stroke: #94a3b8;
+  --piece-black-detail: #64748b;
+
+  --shadow-tint: 15, 18, 24;
+  --glow-accent: 16, 185, 129;
+
+  --accent-emerald: #10b981;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.16);
+  --accent-amber: #f59e0b;
+  --accent-amber-soft: rgba(245, 158, 11, 0.16);
+  --accent-crimson: #f43f5e;
+  --accent-crimson-soft: rgba(244, 63, 94, 0.16);
+
+  --eval-white: #e2e8f0;
+  --eval-black: #1e2026;
+
+  --fade-surface-0: rgba(26, 28, 33, 0);
+  --fade-surface-1: rgba(26, 28, 33, 0.35);
+  --fade-surface-2: rgba(26, 28, 33, 0.78);
+  --fade-surface-3: rgba(26, 28, 33, 1);
+
+  --fade-elevated-0: rgba(34, 37, 44, 0);
+  --fade-elevated-3: rgba(34, 37, 44, 1);
+
+  --skeleton-base: rgba(255, 255, 255, 0.05);
+  --skeleton-sheen: rgba(255, 255, 255, 0.11);
+
+  color-scheme: dark;
+}
